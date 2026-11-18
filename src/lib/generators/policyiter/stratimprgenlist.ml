@@ -5,6 +5,10 @@ let register _ =
     Cunninghamsubexp.register();
     Fearnleysubexp.register();
     Friedmannsubexp.register();
+    Keyeadversary.register();
+    Keydadversary.register();
+    Friedmannrev.register();
+    Uactivatess.register();
     Switchallsubexp.register();
     Switchbestsubexp.register();
     Switchallexp.register();

@@ -1,1 +1,5 @@
+.DS_Store
 _build
+scripts/policyitervis/animation_main.*
+scripts/policyitervis/metapostgraphs
+scripts/policyitervis/animation_animation.mp

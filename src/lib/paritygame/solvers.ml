@@ -53,5 +53,8 @@ let _ =
     Switch_locally_best.register ();
     Switch_random.register ();
     Switch_snare.register ();
+    Switch_rrs_applyall.register ();
+    Switch_rrs_learnall.register ();
+    Switch_rrs_roundrule.register ();
     Switch_zadeh.register ();
     Succinctsmallprogress.register ();;

@@ -8,7 +8,7 @@
 
 BASEDIR=$(dirname $0)/../..
 
-$BASEDIR/bin/$1 | $BASEDIR/bin/policyitervis -pi "$2" > $3_animation.mp
+$BASEDIR/_build/default/src/apps/generators/$1 | $BASEDIR/_build/default/src/apps/tools/policyitervis.exe -pi "$2" > $3_animation.mp
 
 cp $4 $3_main.mp
 
