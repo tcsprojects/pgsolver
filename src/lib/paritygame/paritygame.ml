@@ -26,7 +26,7 @@ let nd_show = string_of_int
  **************************************************************)
 
 
-let ns_nodeCompare = compare
+let ns_nodeCompare (a : int) (b : int) = compare a b
 
 
 
@@ -106,16 +106,17 @@ let ns_union a b = TreeSet.elements (TreeSet.union (TreeSet.of_list_def a) (Tree
 *)
 
 
-let ns_find f ns =
-    OptionUtils.get_some (ns_fold (fun a v -> if a = None && f v then Some v else a) None ns)
+exception Ns_found of node
 
-let ns_some ws =
-  let n = ns_size ws in
-  let i = ref (Random.int n) in
-  ns_find (fun v ->
-    decr i;
-    !i = -1
-  ) ws
+let ns_find f ns =
+  try ns_iter (fun v -> if f v then raise (Ns_found v)) ns; raise Not_found
+  with Ns_found v -> v
+
+let ns_some = TreeSet.choose
+
+let ns_random ws =
+  let i = ref (Random.int (ns_size ws)) in
+  ns_find (fun _ -> decr i; !i = -1) ws
 
 let ns_max ns lessf = ns_fold (fun v -> fun w -> if lessf v w then w else v) (ns_some ns) ns
 
@@ -345,23 +346,24 @@ let str_iter = Array.iteri
 
 let game_to_string game =
 	let n = pg_size game in
-	let s = ref "" in
-	for i = n-1 downto 0 do
+	let b = Buffer.create (16 * n + 16) in
+	Buffer.add_string b ("parity " ^ string_of_int (n-1) ^ ";\n");
+	for i = 0 to n-1 do
 	  let (pr, pl, succs, _ , desc) = pg_get_node game i in
 	  if pr >= 0 && pl >= 0 && pl <= 1 then
 	    begin
-	      s := string_of_int i ^ " " ^ string_of_int pr ^ " " ^ string_of_int pl ^ " " ^
-	           (String.concat "," (List.map string_of_int (ns_nodes succs)) ^
-		     (match desc with
-			None   -> ""
-		      | Some a -> if a <> "" then " \"" ^ a ^ "\"" else "")
-		   ) ^ ";\n" ^ !s
-           end
+	      Buffer.add_string b (string_of_int i ^ " " ^ string_of_int pr ^ " " ^ string_of_int pl ^ " ");
+	      Buffer.add_string b (String.concat "," (List.map string_of_int (ns_nodes succs)));
+	      (match desc with
+		 None   -> ()
+	       | Some a -> if a <> "" then Buffer.add_string b (" \"" ^ a ^ "\""));
+	      Buffer.add_string b ";\n"
+	    end
 	done;
-	"parity " ^ string_of_int (n-1) ^ ";\n" ^ !s;;
+	Buffer.contents b;;
 
 let output_int c_out i = output_string c_out (string_of_int i);;
-let output_newline c_out = output_char c_out '\n'; flush c_out;;
+let output_newline c_out = output_char c_out '\n';;
 let output_game c_out game =
 	let n = pg_size game in
 	output_string c_out ("parity " ^ string_of_int (n-1) ^ ";\n");
@@ -383,7 +385,8 @@ let output_game c_out game =
             output_char c_out ';';
             output_newline c_out
            )
-        done;;
+        done;
+        flush c_out;;
 let print_game = output_game stdout;;
 
 let print_solution_strategy_parsable sol strat =
@@ -572,27 +575,29 @@ let collect_max_parity_nodes game =
  **************************************************************)
 
 let subgame_by_node_filter (game: paritygame) pred =
-    let map_to_sub = ref TreeMap.empty_def in
-    let map_to_game = ref TreeMap.empty_def in
+    let n = pg_size game in
+    let map_to_sub = Array.make n (-1) in
+    let count = ref 0 in
     pg_iterate (fun i _ ->
-        if pred i then (
-            map_to_sub := TreeMap.add i (TreeMap.cardinal !map_to_game) !map_to_sub;
-            map_to_game := TreeMap.add (TreeMap.cardinal !map_to_game) i !map_to_game
-        )
+        if pred i then (map_to_sub.(i) <- !count; incr count)
     ) game;
-    let sub = pg_init (TreeMap.cardinal !map_to_game) (fun i ->
-        let j = TreeMap.find i !map_to_game in
+    let map_to_game = Array.make !count (-1) in
+    Array.iteri (fun i j -> if j >= 0 then map_to_game.(j) <- i) map_to_sub;
+    let sub = pg_init !count (fun i ->
+        let j = map_to_game.(i) in
         let li = ref [] in
         ns_iter (fun k ->
-            if (TreeMap.mem k !map_to_sub)
-            then li := (TreeMap.find k !map_to_sub) :: !li
+            let k' = map_to_sub.(k) in
+            if k' >= 0 then li := k' :: !li
         ) (pg_get_successors game j);
         (pg_get_priority game j,
          pg_get_owner game j,
          !li,
          pg_get_desc game j)
     ) in
-    (sub, (fun i -> TreeMap.find i !map_to_sub), (fun i -> TreeMap.find i !map_to_game));;
+    let to_sub i = let j = map_to_sub.(i) in if j < 0 then raise Not_found else j in
+    let to_game i = if i < 0 || i >= !count then raise Not_found else map_to_game.(i) in
+    (sub, to_sub, to_game);;
 
 
 let subgame_by_edge_pred (game: paritygame) pred =
@@ -1246,7 +1251,7 @@ let paritygame_to_dynamic_paritygame_by_strategy game strat =
 module NodeSet = Set.Make(
 struct
   type t = int
-  let compare = compare
+  let compare = Int.compare
 end);;
 
 module NodePairSet = Set.Make(

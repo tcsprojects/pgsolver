@@ -81,7 +81,7 @@ let initial_strategy_by_what game selector =
   
 let initial_strategy_by_first_edge game = initial_strategy_by_what game ns_first
 let initial_strategy_by_last_edge game = initial_strategy_by_what game ns_last
-let initial_strategy_by_random_edge game = initial_strategy_by_what game ns_some
+let initial_strategy_by_random_edge game = initial_strategy_by_what game ns_random
 let initial_strategy_by_best_reward game =
   initial_strategy_by_what game
 			   (fun tr -> ns_max tr (fun i j -> reward_total_ordering game node_total_ordering_by_position i j <= 0))

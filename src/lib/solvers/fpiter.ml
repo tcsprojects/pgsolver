@@ -46,7 +46,6 @@ let solve' game =
 
   let pr = Array.init prios (fun i -> list_to_set (collect_nodes_by_prio game (fun p -> i+min_prio=p))) in
   let npr = Array.init prios (fun i -> NodeSet.cardinal pr.(i)) in
-  let pr_complement = Array.init prios (fun i -> NodeSet.diff all_nodes pr.(i)) in
   let (v0',v1') = collect_nodes_by_owner game (fun o -> o = plr_Even) in
   let (v0,v1) = (list_to_set v0', list_to_set v1') in 
 
@@ -109,7 +108,7 @@ let solve' game =
   let rec update_modal_terms p =
     set diams  p (NodeSet.inter v0 (diamond game (get x p)));
     set unions p (NodeSet.union (get diams p) (get unions (p+1)));
-    set boxes  p (NodeSet.inter v1 (box game (NodeSet.union (get pr_complement p) (get x p))));
+    set boxes  p (NodeSet.diff v1 (diamond game (NodeSet.diff (get pr p) (get x p))));
     set isects p (NodeSet.inter (get boxes p) (get isects (p+1)));
     msg_tagged 4 (fun _ -> "  Current value: X(" ^ string_of_int p ^ ") = " ^ show_nodeSet (get x p) ^ "\n");
     msg_tagged 4 (fun _ -> "  Current value: D(" ^ string_of_int p ^ ") = " ^ show_nodeSet (get diams p) ^ "\n");

@@ -210,7 +210,7 @@ let solve' game =
             if (plr_benefits i != player) && (spm.(i) > max_values.(i)) then (
                 spm.(i) <- 0;
                 if (i + 2 <= maxprio)
-                then spm.(i + 2) <- 2 + spm.(i + 2)
+                then spm.(i + 2) <- 1 + spm.(i + 2)
                 else for j = 0 to maxprio do
 						if plr_benefits j != player then spm.(j) <- max_values.(j)
                      done

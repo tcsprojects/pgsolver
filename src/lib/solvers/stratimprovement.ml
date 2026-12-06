@@ -214,6 +214,8 @@ let solve' (game: paritygame) =
     in
 
 
+	let stamps = Array.make n 0 in
+	let stamp_ctr = ref 0 in
 	let valuation valu gr =
 		let work w =
 			let gr' = Graph.subGraphByNodeClosure gr (Graph.prev gr) w in
@@ -226,13 +228,18 @@ let solve' (game: paritygame) =
 				Graph.iter gr' (fun x _ -> TreeSet.iter (delEdge x) (Graph.next gr x));
 		in
 		let iter n =
-            let prev' k =
-                TreeSet.elements (
-                  TreeSet.filter (fun k' -> (n = k' || lessRel k' n)) (Graph.prev gr k)
-                              )
-            in
 			let (w, _, _) = valu.(n) in
-				if (w = -1) && (GraphUtils.is_reachable (n, fun m -> Iterators.of_list (prev' m)) (fun x -> Graph.hasEdge gr n x))
+				(* is some x with an edge n -> x backwards reachable from n via
+				   nodes k' with n = k' or lessRel k' n?  DFS with stamps *)
+				let reach () =
+				  incr stamp_ctr; let st = !stamp_ctr in
+				  let rec go m =
+				    if stamps.(m) = st then false
+				    else (stamps.(m) <- st;
+				          Graph.hasEdge gr n m ||
+				          TreeSet.exists (fun k' -> (n = k' || lessRel k' n) && go k') (Graph.prev gr m))
+				  in go n in
+				if (w = -1) && reach ()
 				then work n else ()
 		in
 

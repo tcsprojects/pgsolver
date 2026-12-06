@@ -162,7 +162,7 @@ struct
   let give_birth game =
     let l = pg_size game in
     let str = Array.make l (0,0) in
-    pg_iterate (fun v -> fun (_,_,ws,_,_) -> str.(v) <- (ns_some ws, 0)) game;
+    pg_iterate (fun v -> fun (_,_,ws,_,_) -> str.(v) <- (ns_random ws, 0)) game;
     (str,0,0)
 
 

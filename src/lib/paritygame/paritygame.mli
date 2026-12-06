@@ -44,7 +44,8 @@ val ns_exists  : (node -> bool) -> nodeset -> bool
 val ns_forall  : (node -> bool) -> nodeset -> bool			
 val ns_find    : (node -> bool) -> nodeset -> node
 val ns_max     : nodeset -> (node -> node -> bool) -> node
-val ns_some    : nodeset -> node (* returns a randomly chosen element from a node set *)
+val ns_some    : nodeset -> node (* returns some element of a non-empty node set, deterministically, in O(log n); raises Not_found on the empty set *)
+val ns_random  : nodeset -> node (* returns a uniformly random element of a non-empty node set, in O(n) *)
 val ns_first   : nodeset -> node (* return the smallest (by name) node in a node set *)
 val ns_last    : nodeset -> node (* return the greatest (by name) node in a node set *)
 
