@@ -1,6 +1,6 @@
 (lang dune 3.18)
 (name pgsolver)
-(version 4.4)
+(version 4.5)
 
 (generate_opam_files true)
 

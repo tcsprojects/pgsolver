@@ -3,7 +3,7 @@ PGSolver
 
 A collection of tools for generating, manipulating and - most of all - solving parity games.
 
-Version 4.4, Copyright (c) 2008-2025, BSD 3 LICENSE
+Version 4.5, Copyright (c) 2008-2026, BSD 3 LICENSE
 
 It is developed and maintained by:
 - (c) Oliver Friedmann, University of Munich (http://oliverfriedmann.com)
@@ -57,7 +57,7 @@ dune build
 Generate a parity game using the generator app by running the following from
 the directory where you did `dune build`:
 ```
-  ./_build/default/src/apps/generator/generator.exe --generator recursiveladder 4
+  ./_build/default/src/apps/generators/generator.exe --generator recursiveladder 4
 ```
 Generate a parity game using Friedmann's exponential lower-bound family of
 examples for strategy improvement:

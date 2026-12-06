@@ -1,5 +1,9 @@
-## Unreleased
+## v4.5
 
+- The apps `generator` (parity game generators, e.g. `generator --generator
+  recursiveladder 4`) and `stratimprgen` (lower-bound families for strategy
+  improvement, e.g. `stratimprgen -pg friedmannsubexp 3`) are available again
+  (Guillermo A. Perez).
 - Fixed `Transformations.sort_game_by_prio`, which used its two index maps
   the wrong way round (since 2016): the returned game was not sorted by
   priority, and the returned maps pointed in the wrong direction. As a

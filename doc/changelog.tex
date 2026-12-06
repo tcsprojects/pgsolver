@@ -6,6 +6,17 @@ that are worth noting like the addition of new features etc.\ are marked with tw
 ($\ast\ast$). Finally, major changes that would effect usability, for example breaks in backwards
 compatibility, changes in the user interface, etc., are marked with three asterisks ($\ast\ast\ast$).
 
+Changes incorporated into version 4.5:
+\begin{itemize}
+\item[$\ast \ast$] The \texttt{generator} and \texttt{stratimprgen} apps for generating parity games are available again.
+\item[$\ast$] Fixed \texttt{sort\_game\_by\_prio}, which made the \texttt{stratimprsat} solver fail on many games and \texttt{transformer --uniquizeprios} produce wrong priorities.
+\end{itemize}
+
+Changes incorporated into version 4.4:
+\begin{itemize}
+\item[$\ast \ast \ast$] Build system changed from OASIS to dune; \pgsolver now requires OCaml 5.
+\end{itemize}
+
 Changes incorporated into version 4.3:
 \begin{itemize}
 \item[$\ast \ast$] Bump version of ocaml-sat-solvers.
