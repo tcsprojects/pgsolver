@@ -600,10 +600,10 @@ let sort_game_by_prio game =
   let old_names = Array.make n (-1) in
   Array.iteri (fun i -> fun j -> old_names.(j) <- i) new_names;
 
-  let game' = pg_init n (fun i -> (pg_get_priority game old_names.(i),
-		       pg_get_owner game old_names.(i),
-		       List.map (fun w -> new_names.(w)) (ns_nodes (pg_get_successors game old_names.(i))),
-		       pg_get_desc game old_names.(i)))
+  let game' = pg_init n (fun i -> (pg_get_priority game new_names.(i),
+		       pg_get_owner game new_names.(i),
+		       List.map (fun w -> old_names.(w)) (ns_nodes (pg_get_successors game new_names.(i))),
+		       pg_get_desc game new_names.(i)))
   in
   (game', new_names, old_names)
   

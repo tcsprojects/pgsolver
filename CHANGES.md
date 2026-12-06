@@ -1,3 +1,14 @@
+## Unreleased
+
+- Fixed `Transformations.sort_game_by_prio`, which used its two index maps
+  the wrong way round (since 2016): the returned game was not sorted by
+  priority, and the returned maps pointed in the wrong direction. As a
+  result, the `stratimprsat` solver aborted with "impossible: unsatisfiable"
+  on many games (e.g. `laddergame` with n >= 3, Jurdzinski games) with every
+  SAT solver, and `transformer --uniquizeprios` could change the parity of
+  priorities.
+
+
 ## v4.4
 
 - Change from OASIS to DUNE
