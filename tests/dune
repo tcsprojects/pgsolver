@@ -1,0 +1,4 @@
+(test
+ (name solverstest)
+ (libraries pgsolver)
+ (action (run %{test} -quick)))
