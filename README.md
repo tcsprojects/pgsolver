@@ -29,6 +29,15 @@ You can install this package via OPAM under the name `pgsolver`.
 dune build
 ```
 
+### Test
+
+```
+dune test
+```
+runs the regression suite (all solvers on fixed random and structured games,
+cross-checked against each other and verified). `scripts/bench.sh OUT.tsv`
+times all solvers on a fixed set of benchmark games.
+
 ### Release
 
 1. Change version in `dune-project`.
@@ -58,6 +67,11 @@ Generate a parity game using the generator app by running the following from
 the directory where you did `dune build`:
 ```
   ./_build/default/src/apps/generators/generator.exe --generator recursiveladder 4
+```
+Random generators and randomised solvers take `--seed <n>` for reproducible
+runs, e.g.
+```
+  ./_build/default/src/apps/generators/generator.exe --seed 7 --generator randomgame 100 10 1 3
 ```
 Generate a parity game using Friedmann's exponential lower-bound family of
 examples for strategy improvement:

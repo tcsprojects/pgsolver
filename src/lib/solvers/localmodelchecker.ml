@@ -2,7 +2,6 @@ open Basics ;;
 open Paritygame ;;
 open Univsolve;;
 open Tcslist;;
-open Tcsarray;;
 open Tcsset;;
 open Tcsbasedata;;
 

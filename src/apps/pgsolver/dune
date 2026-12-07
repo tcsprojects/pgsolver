@@ -2,6 +2,6 @@
  (names pgsolver)
  (modules pgsolver)
  (libraries pgsolver)
- (flags (:standard -w -32))
+ (flags (:standard -w -27))
 )
 (include_subdirs unqualified)

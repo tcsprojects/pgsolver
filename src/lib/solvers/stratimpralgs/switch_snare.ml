@@ -1,11 +1,7 @@
 open Stratimpralgs;;
 open Paritygame;;
 open Tcsset;;
-open Tcsbasedata;;
 open Univsolve;;
-open Tcsarray;;
-open Tcslist;;
-open Tcsgraph;;
 
 
 let default_snare_sel _ _ _ _ snares =

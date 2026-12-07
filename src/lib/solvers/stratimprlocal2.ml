@@ -1,12 +1,8 @@
 open Tcsset;;
-open Tcsarray;;
-open Tcslist;;
 open Tcsgraph;;
 open Tcsbasedata;;
-open Tcstiming;;
 open Paritygame;;
 open Univsolve;;
-open Transformations;;
 open Basics;;
 
 (* Unoptimized implementation *)
@@ -66,7 +62,6 @@ let format_global_state gd =
 	"RelevantPlay = " ^ plr_show gd.relevantplayer ^ "\n\n";;
 
 let dbg_msg_tagged v = message_autotagged v (fun _ -> "LOCALSOLVER2")
-let dbg_msg_plain = message
 
 let compare_node_reward player v w =
 	let vcont = Digraph.get_content v in

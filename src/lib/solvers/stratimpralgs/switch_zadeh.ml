@@ -1,3 +1,7 @@
+(* Contains policies/analyses that are not registered but kept for
+   reference; unused values are therefore allowed in this file. *)
+[@@@warning "-32-69"]
+
 open Basics;;
 open Stratimpralgs;;
 open Paritygame;;

@@ -1,9 +1,6 @@
 open Stratimpralgs;;
 open Paritygame;;
-open Tcsset;;
-open Tcsbasedata;;
 open Univsolve;;
-open Tcsarray;;
 open Tcslist;;
 
 let improvement_policy_optimize_fair_default_tie_break game node_total_ordering _ _ valu =

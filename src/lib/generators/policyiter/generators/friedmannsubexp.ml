@@ -1,6 +1,3 @@
-open Arg ;;
-open Tcsargs;;
-open Tcsbasedata;;
 open Paritygame;;
 open Stratimprgenerators;;
 

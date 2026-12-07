@@ -1,5 +1,4 @@
 open Tcsset;;
-open Tcsarray;;
 open Tcslist;;
 open Tcsbasedata;;
 open Paritygame;;
@@ -105,9 +104,6 @@ module LocalSolver = struct
 			|	_ -> false
 		with
 			Not_found -> false
-	
-	let get_game (pg,_,_,_,_) =
-		pg
 	
 	let get_solved state v =
 		match _get_node_content state v with
@@ -654,7 +650,6 @@ module StrategyImprovementMain = struct
 		*)
 		
 	let default_solve (pg: partial_paritygame) =
-		Random.self_init ();
 		custom_solve pg default_switch_players default_expansion_policy default_improvement_policy
 	
 end;;

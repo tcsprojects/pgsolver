@@ -1,10 +1,7 @@
 open Stratimpralgs;;
 open Paritygame;;
 open Tcsset;;
-open Tcsbasedata;;
 open Univsolve;;
-open Tcsarray;;
-open Tcslist;;
 open Tcsstrings;;
 
 

@@ -1,13 +1,13 @@
+(* Contains policies/analyses that are not registered but kept for
+   reference; unused values are therefore allowed in this file. *)
+[@@@warning "-32"]
+
 open Stratimpralgs;;
 open Paritygame;;
 open Tcsset;;
-open Tcsbasedata;;
 open Univsolve;;
-open Tcsarray;;
 open Tcslist;;
-open Tcsgraph;;
 
-let array_max a less = ArrayUtils.max_elt (fun x y -> if less x y then -1 else 1) a
 let list_max a less = ListUtils.max_elt (fun x y -> if less x y then -1 else 1) a
 
 

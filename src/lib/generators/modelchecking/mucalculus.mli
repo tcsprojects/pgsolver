@@ -31,4 +31,4 @@ module type VerificationProblem =
     val property : unit -> (proposition,action) mucalc
   end;;
 
-module Make: functor (T: VerificationProblem) -> PGBuilder
+module Make: functor (_: VerificationProblem) -> PGBuilder

@@ -1,3 +1,7 @@
+(* Contains policies/analyses that are not registered but kept for
+   reference; unused values are therefore allowed in this file. *)
+[@@@warning "-32"]
+
 open Basics;;
 open Stratimpralgs;;
 open Paritygame;;
@@ -5,7 +9,6 @@ open Tcsset;;
 open Tcsbasedata;;
 open Univsolve;;
 open Tcslist;;
-open Tcsarray;;
 
 let list_upfront l i =
 	let rec tile f t =

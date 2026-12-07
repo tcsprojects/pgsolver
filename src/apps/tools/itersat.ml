@@ -1,14 +1,16 @@
+(* Contains policies/analyses that are not registered but kept for
+   reference; unused values are therefore allowed in this file. *)
+[@@@warning "-32"]
+
 open Arg ;;
 open Tcsargs;;
 open Basics ;;
 open Paritygame ;;
-open Parsers ;; 
 open Tcstiming ;;
 open Tcsset;;
 open Tcslist;;
 open Satwrapper ;;
 open Pseudosatwrapper ;;
-open Externalsat ;;
 
 let split s i = (String.sub s 0 i, String.sub s (i + 1) (String.length s - i - 1));;
 

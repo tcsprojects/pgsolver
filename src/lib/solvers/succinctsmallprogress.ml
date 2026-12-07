@@ -8,7 +8,6 @@
 open Basics ;;
 open Paritygame ;;
 open Univsolve;;
-open Tcsqueue;;
 
 
 (* -------------  AUXILIARY FUNCTIONS -------------------------------------- *)
@@ -74,7 +73,7 @@ let bitstring_format bs =
  * 2) eps < 1s
  * 3) bs < bs' <=> s < s'
  *)
-let rec bitstring_compare x y =
+let bitstring_compare x y =
   let length_x = Array.length x in
   let length_y = Array.length y in
   (* recursively traverse x and y from left to right, starting at index i *)
@@ -95,10 +94,6 @@ let rec bitstring_compare x y =
 ;;
 
 
-(* aliases for <, =, > *)
-let bitstring_less x y = (bitstring_compare x y) = -1;;
-let bitstring_greater x y = (bitstring_compare x y) = 1;;
-let bitstring_equal x y = (bitstring_compare x y) = 0;;
 
 (* -------------  END OF BITSTRING DEFINITIONS --------------- *)
 
@@ -161,7 +156,6 @@ let ac_compare h p x y =
  *)
 let ac_less h p x y = (ac_compare h p x y) = -1;;
 let ac_greater h p x y = (ac_compare h p x y) = 1;;
-let ac_equal h p x y = (ac_compare h p x y) = 0;;
 
 
 (* computes the combined length of the bistrings in all components
@@ -303,7 +297,7 @@ let ac_least_above l h p ac =
 (* -------------- PROGRESS MEASURES ----------------------------------- *)
 (* A progress measure maps each of the n states to an adaptive counter. We
  * represent this as (n-1)-array of adaptive counters *)
-type progressmeasure = adaptivecounter array;;
+type progressmeasure = adaptivecounter array [@@warning "-34"];;
 
 
 (* format progress measures for logging *)

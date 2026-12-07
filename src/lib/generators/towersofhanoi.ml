@@ -60,13 +60,13 @@ let towers_of_hanoi_func arguments =
 		 
   in
 	
-  if (Array.length arguments <> 1) then (show_help (); exit 1);
+  if (Array.length arguments <> 1) then (show_help (); raise Generatorregistry.Invalid_arguments);
 
   (try
       levels := int_of_string arguments.(0)
-    with _ -> (show_help (); exit 1));
+    with _ -> (show_help (); raise Generatorregistry.Invalid_arguments));
 
-  if not (!levels > 0) then (show_help(); exit 1);
+  if not (!levels > 0) then (show_help(); raise Generatorregistry.Invalid_arguments);
 
 
   ToHGame.build ()

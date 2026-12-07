@@ -1,6 +1,4 @@
-open Arg ;;
 open Tcsargs;;
-open Basics ;;
 open Paritygame ;;
 
 let out s =

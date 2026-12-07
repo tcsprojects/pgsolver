@@ -1,6 +1,5 @@
 open Arg ;;
 open Tcsargs;;
-open Tcsbasedata;;
 open Paritygame;;
 open Stratimprgenerators;;
 open Mdp;;
@@ -21,8 +20,6 @@ type gamenode = CycleNode of int * int (*d*)
 let symb_to_str = function CycleNode (i,j) -> "d(" ^ string_of_int i ^ "," ^ string_of_int j ^ ")" | AccessNode (i,j,k) -> "b(" ^ string_of_int i ^ "," ^ string_of_int j ^ "," ^ string_of_int k ^ ")" | CycleCenter i -> "e" ^ string_of_int i | UpperNode i -> "k" ^ string_of_int i | AccessCenter (i, j) -> "a(" ^ string_of_int i ^ "," ^ string_of_int j ^ ")" | FinalCycle -> "q" | FinalSink -> "p" | CycleEntry (i,j) -> "c(" ^ string_of_int i ^ "," ^ string_of_int j ^ ")" | AccessEntry (i,j,k) -> "r(" ^ string_of_int i ^ "," ^ string_of_int j ^ "," ^ string_of_int k ^ ")" | LaneEntry (i,j) -> "c(" ^ string_of_int i ^ "," ^ string_of_int j ^ ")" | Helper i -> "h" ^ string_of_int i | _ -> ""
 
 let mkli n f = (Array.to_list (Array.init n f))
-
-let mkli2 i n f = mkli (n - i) (fun j -> f (i + j))
 
 let binlog n = int_of_float (ceil ((log (float_of_int n)) /. (log 2.)))
 

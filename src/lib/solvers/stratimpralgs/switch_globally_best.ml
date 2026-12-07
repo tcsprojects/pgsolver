@@ -1,11 +1,8 @@
 open Stratimpralgs;;
 open Paritygame;;
 open Tcsset;;
-open Tcsbasedata;;
 open Univsolve;;
-open Tcsarray;;
 open Tcslist;;
-open Tcsgraph;;
 open Pgdyngraph;;
 
 let list_max a less = ListUtils.max_elt (fun x y -> if less x y then -1 else 1) a

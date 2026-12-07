@@ -147,8 +147,6 @@ type ('p,'a) formulaType = PLIT of 'p
 			 | MOD of player * 'a * int
 			 | FP of priority * int
 
-type ('p,'a) mes = ((('p,'a) formulaType) array) * int
-
 let toMES phi =
   let phi = normalise phi in
   

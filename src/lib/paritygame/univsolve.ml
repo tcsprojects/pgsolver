@@ -1,9 +1,7 @@
 open Basics;;
-open Tcsset;;
 open Tcsarray;;
 open Tcsbasedata;;
 open Tcstiming;;
-open Tcsqueue;;
 open Tcsstrings;;
 open Paritygame;;
 open Transformations;;

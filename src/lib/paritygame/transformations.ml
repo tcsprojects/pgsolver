@@ -1,8 +1,5 @@
-open Basics;;
 open Tcslist;;
 open Tcsset;;
-open Tcsarray;;
-open Tcsqueue;;
 open Tcsbasedata;;
 open Paritygame;;
 
@@ -625,7 +622,7 @@ let normal_form_translation pg =
 					    if l > 2 then (
 					      let c = ref i in
 					      let t = ref (ns_nodes tr) in
-					      for p = 0 to l - 3 do
+					      for _p = 0 to l - 3 do
 						pg_add_edge game !c (List.hd !t);
 						pg_add_edge game !c !j;
 						pg_set_owner game !j pl;

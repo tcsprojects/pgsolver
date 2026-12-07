@@ -1,3 +1,5 @@
+exception Invalid_arguments
+
 (* open Paritygame;; *)
 open Tcsset;;
 

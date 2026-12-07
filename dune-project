@@ -14,7 +14,6 @@
  (depends
    (ocaml (>= 4.8))
    dune
-   num
    (tcs-lib (>= 0.6))
    extlib
    (ocaml-sat-solvers (>= 0.8))

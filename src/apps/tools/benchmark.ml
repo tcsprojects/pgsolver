@@ -1,7 +1,6 @@
 open Arg ;;
 open Tcsargs;;
 open Tcslist;;
-open Basics ;;
 open Univsolve;;
 open Solvers ;;
 open Paritygame ;;

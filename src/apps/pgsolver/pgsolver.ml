@@ -29,10 +29,7 @@ struct
 
   let solonly = ref false
   let set_verbosity i = if i >=0 && i <= 3 then verbosity := i
-  let be_quiet _ = set_verbosity 0
   let be_solonly _ = set_verbosity 0; solonly := true
-  let be_verbose _ = set_verbosity 2
-  let be_very_verbose _ = set_verbosity 3
 
   let make_dotty_graph = ref false
   let dotty_file = ref ""
@@ -75,7 +72,11 @@ struct
   let genargs = ref ""
   let printsolverinfo = ref false
 
-  let speclist =  [ (["-v"], Int(set_verbosity),
+  let seed = ref None
+
+  let speclist =  [(["--seed"], Int(fun i -> seed := Some i),
+                      "<n>\n     initialise the random number generator with <n>, for reproducible runs of random generators and randomised solvers");
+                    (["-v"], Int(set_verbosity),
                       "<level>\n     sets the verbosity level, valid arguments are 0 (quiet), 1 (default), 2 (verbose) and 3 (very verbose)");
 (*                   (["--verbose"], Unit(be_verbose), "\n     causes the program to be verbose, same as `-v 2'");
                    (["--quiet"], Unit(be_quiet), "\n     causes the program to be quiet, same as `-v 0'");
@@ -148,10 +149,10 @@ end ;;
 open CommandLine ;;
 
 let _ =
-  Random.self_init ();
   init_message_timing ();
   SimpleArgs.parsedef speclist (fun f -> set_input_file f) (header ^ "Usage: pgsolver [options] [infile]\n" ^
                                               "Solves the parity game given in <infile>. If this argument is omitted it reads a game from STDIN.\n\nOptions are");
+  (match !seed with Some i -> Random.init i | None -> Random.self_init ());
 
   (Univsolve.universal_solve_global_options := fun gen_stat verb -> {
 	generate_statistics = gen_stat ;
@@ -203,7 +204,8 @@ let _ =
   | YesGenerator (ident, gen) -> (
 	  message 1 (fun _ -> "Generating " ^ ident ^ " with arguments '" ^ !genargs ^ "'... ");
 	  let timobj = SimpleTiming.init true in
-	  let game = gen (Array.of_list (Tcsstrings.StringUtils.explode !genargs ' ')) in
+	  let game = try gen (Array.of_list (Tcsstrings.StringUtils.explode !genargs ' '))
+	             with Generatorregistry.Invalid_arguments -> exit 1 in
 	  SimpleTiming.stop timobj;
 	  message 1 (fun _ -> (SimpleTiming.format timobj) ^ "\n");
 	  game

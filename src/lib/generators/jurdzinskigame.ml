@@ -59,9 +59,9 @@ let generator_game_func arguments =
   (try
       height := int_of_string arguments.(0);
       width := int_of_string arguments.(1)					 
-  with _ -> (show_help (); exit 1));
+  with _ -> (show_help (); raise Generatorregistry.Invalid_arguments));
 
-  if not (!height >= 0 && !width >= 0) then (show_help(); exit 1);
+  if not (!height >= 0 && !width >= 0) then (show_help(); raise Generatorregistry.Invalid_arguments);
 
   JGame.build ()
 

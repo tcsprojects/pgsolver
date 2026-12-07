@@ -46,7 +46,7 @@ let generator_game_func arguments =
 		    "       where n = n-th model checker ladder game\n\n")
   in
   
-  if (Array.length arguments != 1) then (show_help (); exit 1);
+  if (Array.length arguments != 1) then (show_help (); raise Generatorregistry.Invalid_arguments);
 
   n := int_of_string arguments.(0);
 

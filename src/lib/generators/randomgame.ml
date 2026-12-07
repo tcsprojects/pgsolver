@@ -12,18 +12,17 @@ let random_game_func arguments =
 					  "             x = disable self-cycles\n\n")
 	in
 	
-    if (Array.length arguments < 4) || (Array.length arguments > 5) then (show_help (); exit 1);
+    if (Array.length arguments < 4) || (Array.length arguments > 5) then (show_help (); raise Generatorregistry.Invalid_arguments);
 
     let size = int_of_string arguments.(0) in
     let max_prio = 1+(int_of_string arguments.(1)) in
     let outdegmin = int_of_string arguments.(2) in
 
-    if outdegmin < 1 then (show_help (); exit 1);
+    if outdegmin < 1 then (show_help (); raise Generatorregistry.Invalid_arguments);
 
     let outdegmax = int_of_string arguments.(3) in
     let self_cycles = Array.length arguments = 4 in
 
-    Random.self_init ();
 
     pg_init size (fun i -> (Random.int max_prio,
 			    plr_random (),

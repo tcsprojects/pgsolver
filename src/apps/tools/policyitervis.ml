@@ -1,12 +1,10 @@
 open Arg ;;
 open Tcsargs;;
-open Basics ;;
 open Paritygame ;;
 open Tcsstrings ;;
 open Tcsarray;;
 open Univsolve;;
 open Solvers ;;
-open Str ;;
 open Stratimpralgs ;;
 
 module CommandLine =

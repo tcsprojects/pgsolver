@@ -11,15 +11,15 @@ struct
   let generator = ref NoGenerator
 
   let set_verbosity i = if i >=0 && i <= 3 then verbosity := i
-  let be_quiet _ = set_verbosity 0
-  let be_verbose _ = set_verbosity 2
-  let be_very_verbose _ = set_verbosity 3
 
   let genlist = fold_generators (fun _ ident _ t -> t ^ " " ^ ident) ""
   let genargs = ref []
-  let printsolverinfo = ref false
 
-  let speclist =  [ (["-v"], Int(set_verbosity),
+  let seed = ref None
+
+  let speclist =  [(["--seed"], Int(fun i -> seed := Some i),
+                      "<n>\n     initialise the random number generator with <n>, for reproducible runs of random generators and randomised solvers");
+                      (["-v"], Int(set_verbosity),
                       "<level>\n     sets the verbosity level, valid arguments are 0 (quiet), 1 (default), 2 (verbose) and 3 (very verbose)");
                     (["--generator"; "-gen"], 
                       String (fun s -> let (gen, ident) = find_generator s in generator := YesGenerator (ident, gen)),
@@ -31,10 +31,10 @@ end ;;
 open CommandLine ;;
 
 let _ =
-  Random.self_init ();
   SimpleArgs.parsedef speclist (fun a -> genargs := a :: !genargs) (header ^ "Usage:
     generator --generator <generator family> <args>\n" ^
                                               "Generates parity games to STDOUT.\n");
+  (match !seed with Some i -> Random.init i | None -> Random.self_init ());
   let genargs = List.rev !genargs in
 
   let game =
@@ -42,7 +42,8 @@ let _ =
   | NoGenerator ->
       failwith "Error: You must specify --generator <generator> <args>."
   | YesGenerator (_, gen) ->
-      gen (Array.of_list (genargs))
+      (try gen (Array.of_list (genargs))
+       with Generatorregistry.Invalid_arguments -> exit 1)
   in
 
   flush stdout;

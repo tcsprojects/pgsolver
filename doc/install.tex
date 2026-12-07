@@ -20,23 +20,15 @@ Package Manager \texttt{opam}. Install it via any package manager for your syste
 \begin{center}
 \url{https://opam.ocaml.org/}
 \end{center}
-Then get the OCaml compiler installed via.
+Then install an OCaml compiler (\pgsolver is tested with OCaml 5.1; the
+package requires at least 4.08) and the libraries \pgsolver depends on:
 \begin{verbatim}
-    ~> opam switch 4.07.0 
-    ~> eval `opam config env`
+    ~> opam switch create 5.1.1
+    ~> eval $(opam env)
+    ~> opam install dune tcs-lib extlib ocaml-sat-solvers
 \end{verbatim}
-It may be recommendable to use a later version of the OCaml compiler. Previous versions before 4.07.0 may also work.
-
-Next you need the compilation tool \texttt{ocamlbuild} and some additional packages which can be installed via:
-\begin{verbatim}
-    ~> opam install ocamlbuild ocamlfind TCSLib extlib ocaml-sat-solvers minisat
-\end{verbatim}
-
-If you intent to contribute to the development of \pgsolver you may want to use unit tests as well. This requires:
-\begin{verbatim}
-    ~> opam install ounit
-\end{verbatim}
-
+Alternatively, \texttt{opam install . --deps-only} inside the \pgsolver
+directory installs exactly the dependencies listed in \texttt{pgsolver.opam}.
 
 
 \subsection{Compiling \pgsolver}
@@ -46,9 +38,20 @@ Now change into the \pgsolver directory.
     ~> cd pgsolver
 \end{verbatim}
 
-To start the compilation, type 
+To compile, type
 \begin{verbatim}
-    ~/pgsolver> ocaml setup.ml -configure
-    ~/pgsolver> ocaml setup.ml -build
+    ~/pgsolver> dune build
 \end{verbatim}
+The executables are then found in \texttt{\_build/default/src/apps/}, for
+instance \texttt{\_build/default/src/apps/pgsolver/pgsolver.exe}.
 
+If you intend to contribute to the development of \pgsolver, run the
+regression test suite with
+\begin{verbatim}
+    ~/pgsolver> dune test
+\end{verbatim}
+It solves a fixed set of random and structured games with all solvers and
+checks the results against each other and with the verifiers. Running the
+test executable directly without \texttt{-quick} uses larger games.
+The script \texttt{scripts/bench.sh} times all solvers on a fixed set of
+benchmark games.

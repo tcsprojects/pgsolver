@@ -1,5 +1,4 @@
 open Paritygame;;
-open Arg;;
 
 let n = ref 0
 

@@ -1,9 +1,7 @@
 open Arg ;;
 open Tcsargs;;
-open Tcsbasedata;;
 open Paritygame;;
 open Stratimprgenerators;;
-open Tcsmaths;;
 open Tcsstrings;;
 open Tcsarray;;
 
@@ -55,10 +53,6 @@ let symb_to_str = function
 |	CountingHighNode i -> "d(" ^ string_of_int i ^ "," ^ string_of_int 0 ^ "," ^ string_of_int (!cyclelen) ^ ")"
 |	CountingHighLeaver i -> "F" ^ string_of_int i
 |	CountingHighLane i -> "W" ^ string_of_int i
-
-let mkli n f = if n < 1 then [] else (Array.to_list (Array.init n f))
-
-let mkli2 i n f = mkli (n - i) (fun j -> f (i + j))
 
 
 

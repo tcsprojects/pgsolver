@@ -49,7 +49,7 @@ let _ =
   | Some i -> Random.init i;
   
   if !obfuscate_nodes then (
-      for k=1 to 10*(m-1) do
+      for _k=1 to 10*(m-1) do
         let i = Random.int m in
         let j = Random.int m in
 

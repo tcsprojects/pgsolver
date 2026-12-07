@@ -7,7 +7,6 @@ open Tcslist;;
 
 
 let array_max a less = ArrayUtils.max_elt (fun x y -> if less x y then -1 else 1) a
-let list_max a less = ListUtils.max_elt (fun x y -> if less x y then -1 else 1) a
 
 
 let msg_tagged v = message_autotagged_newline v (fun _ -> "OPTSTRATIMPR");;
@@ -15,7 +14,7 @@ let msg_plain = message;;
 
 
 type estentry = PosInfty | Escape of int array;;
-type estimation = estentry array;;
+type estimation = estentry array [@@warning "-34"];;
 
 
 let compare est1 = function

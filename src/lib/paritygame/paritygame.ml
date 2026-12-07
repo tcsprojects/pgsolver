@@ -1,9 +1,6 @@
-open Basics;;
 open Tcsbasedata;;
 open Tcsarray;;
 open Tcsset;;
-open Tcslist;;
-open Tcsgraph;;
 open Pgdyngraph;;
 (* open Pgprofiling;; *)
 
@@ -14,8 +11,6 @@ open Pgdyngraph;;
 type node = int
 
 let nd_undef = -1
-let nd_make v = v
-let nd_reveal v = v		  
 
 let nd_show = string_of_int
 		
@@ -148,54 +143,6 @@ let ns_pack ns = match ns with NsArr _ -> ns | NsTree _ -> NsArr (ns_to_array ns
 
 
 
-(*
-let ns_nodeCompare = compare
-
-type nodeset = node list
-   
-let ns_compare = ListUtils.compare_lists ns_nodeCompare
-
-let ns_isEmpty ws = ws = []
-let ns_empty = []
-let ns_elem = List.mem
-let ns_fold = List.fold_left
-let ns_iter = List.iter
-let ns_filter = List.filter
-let ns_map f = ns_fold (fun ns v -> let u = f v in if not (ns_elem u ns) then u::ns else ns) [] 
-let ns_size = List.length
-let ns_exists = List.exists
-let ns_forall = List.for_all
-let ns_first = List.hd
-let rec ns_last = function []    -> failwith "Paritygame.ns_last: cannot extract node from empty node set"
-                        | [u]   -> u
-                        | _::us -> ns_last us
-
-let ns_add v vs =
-  let rec add = function []    -> [v]
-                      | w::ws -> (match ns_nodeCompare v w with
-                                    -1 -> v::w::ws
-                                  | 0  -> w::ws
-                                  | 1  -> w::(add ws)
-                                  | _  -> failwith "Paritygame.ns_add: unexpected return value of function `compare´")
-  in
-  add vs
-
-let ns_del v vs =
-  let rec del = function []    -> []
-                      | w::ws -> (match ns_nodeCompare v w with
-                                    -1 -> w::ws
-                                  | 0  -> ws
-                                  | 1  -> w::(del ws)
-                                  | _  -> failwith "Paritygame.ns_del: unexpected return value of function `compare´")
-  in
-  del vs
-
-let ns_make = List.sort compare
-let ns_nodes ws = ws
-
-let ns_union a b = TreeSet.elements (TreeSet.union (TreeSet.of_list_def a) (TreeSet.of_list_def b))
-
-*)
 
 
 exception Ns_found of node
@@ -222,8 +169,6 @@ type player = int
 
 let plr_Even = 0
 let plr_Odd = 1
-let plr_Zero = plr_Even
-let plr_One = plr_Odd
 let plr_undef = -1
 
 let plr_random _ = Random.int 2
@@ -328,8 +273,6 @@ let pg_del_edge gm v u =
  * access functions for parity games                      *
  **********************************************************)
 
-(* for internal use only! *)
-let pg_set_node pg i pr pl succs preds desc = pg_set_node' pg i (pr, pl, succs, preds, desc);;
 
 let pg_get_priority pg i = pg.prio.(i)
 let pg_set_priority pg i pr = pg.prio.(i) <- pr
@@ -763,21 +706,6 @@ let subgame_by_edge_pred (game: paritygame) pred =
 	done;
 	g;;
 
-let subgame_by_node_pred game pred =
-	let n = pg_size game in
-	let g = pg_create n in
-	for i = 0 to n - 1 do
-		if (pred i) then (
-			pg_set_priority g i (pg_get_priority game i);
-			pg_set_owner g i (pg_get_owner game i);
-			pg_set_desc g i (pg_get_desc game i);
-			ns_iter (fun j ->
-				pg_add_edge g i j
-			) (pg_get_successors game i)
-		)
-	done;
-	g;;
-
 let subgame_by_strat game strat = subgame_by_edge_pred game (fun x y -> strat.(x) < 0 || strat.(x) = y);;
 
 let subgame_by_strat_pl game strat pl =
@@ -808,45 +736,6 @@ let subgame_by_list game li =
       let succs = pg_fold_succ (fun l w -> let j = index w in if j >= 0 then j :: l else l) [] game v in
       (pg_get_priority game v, pg_get_owner game v, succs, pg_get_desc game v));;
 
-(* DEPRECATED: use subgame_by_list instead; it has the graph information built in now
-let subgame_and_subgraph_by_list game tgraph li =
-    let n = List.length li in
-    let g = pg_create n in
-	let t = Array.make n [] in
-    let i = ref 0 in
-    List.iter (fun arri ->
-        let (pr, pl, delta, desc) = game.(arri) in
-        game.(arri) <- (-2, !i, delta, desc);
-        g.(!i) <- (pr, pl, [||], desc);
-        i := !i + 1
-    ) li;
-    let i = ref 0 in
-    List.iter (fun arri ->
-        let (pr, pl, _, desc) = g.(!i) in
-        let (_, _, delta, _) = game.(arri) in
-        let l = ref [] in
-		for j = 0 to (Array.length delta) - 1 do
-			let (h, k, _, _) = game.(delta.(j)) in
-				if h = -2 then l := k::!l
-		done;
-        g.(!i) <- (pr, pl, Array.of_list !l, desc);
-        let l = ref [] in
-		List.iter (fun j ->
-			let (h, k, _, _) = game.(j) in
-				if h = -2 then l := k::!l
-		) tgraph.(arri);
-		t.(!i) <- !l;
-        i := !i + 1
-    ) li;
-    let i = ref 0 in
-    List.iter (fun arri ->
-        let (_, _, delta, desc) = game.(arri) in
-        let (pr, pl, _, _) = g.(!i) in
-        game.(arri) <- (pr, pl, delta, desc);
-        i := !i + 1
-    ) li;
-    (g,t);;
- *)
 
 
 (**************************************************************

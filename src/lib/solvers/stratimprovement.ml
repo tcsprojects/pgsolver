@@ -1,11 +1,8 @@
 open Basics ;;
 open Tcsset;;
-open Tcsarray;;
 open Tcsgraph;;
-open Tcsbasedata;;
 open Paritygame ;;
 open Univsolve;;
-open Transformations;;
 
 (* hash tables and sets keyed by nodes use integer hashing/comparison *)
 module IntTbl = Hashtbl.Make (struct type t = int let equal (a : int) b = a = b let hash (x : int) = x land max_int end);;
@@ -61,8 +58,6 @@ let solve' (game: paritygame) =
          let make n =
          	(ref AscRewSet.empty, ref DescRelSet.empty, IntTbl.create n)
 
-         let size (_, _, t) = IntTbl.length t
-
          let hasNode (a, d, t) n =
          	IntTbl.mem t n
 
@@ -92,15 +87,6 @@ let solve' (game: paritygame) =
                  IntTbl.replace t m (TreeSet.remove n prevm, nextm)
          	else ()
 
-         let delNode (a, d, t) n =
-         	if hasNode (a, d, t) n
-         	then let (prev, next) = IntTbl.find t n in
-         		 (a := AscRewSet.remove n !a;
-         	      d := DescRelSet.remove n !d;
-         	      TreeSet.iter (fun i -> delEdge (a, d, t) i n) prev;
-         	      TreeSet.iter (fun i -> delEdge (a, d, t) n i) next;
-         	      IntTbl.remove t n)
-         	else ()
 
          let prev (a, d, t) n =
          	fst (IntTbl.find t n)
@@ -134,9 +120,6 @@ let solve' (game: paritygame) =
          		                       then addEdge gr' n x else ()) ne) in
            iterate (init);
            gr'
-
-           let formatgraph (a, d, t) =
-           	IntTbl.fold (fun n (_, e) s -> s ^ (string_of_int n) ^ (TreeSet.format string_of_int e) ^ "\n") t ""
 
     end in
 

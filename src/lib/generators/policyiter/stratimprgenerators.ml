@@ -7,7 +7,6 @@ open Mdp
 module SymbolicParityGame = struct
 
 	open Tcsset
-	open Tcsgraph
 	open Pgdyngraph
 
 	type 'a symbolic_paritygame = ('a, int) Hashtbl.t * dynamic_paritygame

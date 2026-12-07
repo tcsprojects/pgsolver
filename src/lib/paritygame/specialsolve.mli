@@ -1,4 +1,3 @@
-open Basics;;
 open Paritygame;;
 
 type compact_sol_strat = (node * player * node) list

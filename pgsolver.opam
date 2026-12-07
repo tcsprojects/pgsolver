@@ -13,7 +13,6 @@ bug-reports: "https://github.com/tcsprojects/pgsolver/issues"
 depends: [
   "ocaml" {>= "4.8"}
   "dune" {>= "3.18"}
-  "num"
   "tcs-lib" {>= "0.6"}
   "extlib"
   "ocaml-sat-solvers" {>= "0.8"}

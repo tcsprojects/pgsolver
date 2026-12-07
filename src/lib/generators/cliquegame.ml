@@ -44,7 +44,7 @@ let generator_game_func arguments =
   (try
     n := int_of_string arguments.(0);
     with_self_cycles := Array.length arguments = 2 && arguments.(1) = "self"
-  with _ -> (show_help (); exit 1));
+  with _ -> (show_help (); raise Generatorregistry.Invalid_arguments));
 
   let successors i = 
     let rec succs acc j =

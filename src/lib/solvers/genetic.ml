@@ -13,17 +13,15 @@ open Basics ;;
 open Arg;;
 open Tcsargs;;
 
-let _ = Random.self_init ()
 
 let msg_tagged v = message_autotagged v (fun _ -> "GENETIC")
-let msg_plain = message
 
 
 (* An evaluated strategy is a strategy in which each edge has a local value remembering the number of times 
    this edge has been used in a winning play. There are also two global values remembering how often each
    of the players has won a play using this strategy. *)
 
-type evaluated_strategy = (int * int) array * int * int
+type evaluated_strategy = (int * int) array * int * int [@@warning "-34"]
 
 let show (str,g0,g1) = 
   let show i = match i with -1 -> "_" | _ -> string_of_int i in
@@ -313,7 +311,7 @@ let solve' game =
   (* create initial population of strategies *)
   msg_tagged 2 (fun _ -> "Creating initial population of " ^ string_of_int !initial_population ^ " strategies.\n");
   Pool.init ();
-  for i=1 to !initial_population do
+  for _i=1 to !initial_population do
     let estr = give_birth game in
     insert estr;
     msg_tagged 3 (fun _ -> (show estr) ^ "\n");
