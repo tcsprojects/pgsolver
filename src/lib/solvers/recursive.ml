@@ -138,10 +138,17 @@ let solver rec_solve game =
 
                 (solution,strategy)));;
 
+(* If true, the universal solver's preprocessing (SCC decomposition, special
+   games, self-cycles, priority compression) runs again on every subgame of the
+   recursion. By default it runs only once on the input game: on the benchmark
+   families it hardly reduced the number of recursive calls and cost time. *)
+let preprocess_every_level = ref false;;
+
 let mcnaughton_zielonka game options =
 	let f = ref (fun _ -> ([||], [||])) in
-	f := universal_solve (universal_options_alter_verb options verbosity_level_default) (solver f);
-(*	f := solver f; *)
+	f := if !preprocess_every_level
+	     then universal_solve (universal_options_alter_verb options verbosity_level_default) (solver f)
+	     else solver f;
 	universal_solve options (solver f) game;;
 
 let solve2 recsolve = solver recsolve;;
@@ -157,4 +164,10 @@ let fallback_solve game backend options =
 
 
 
-let register _ = Solverregistry.register_solver solve "recursive" "re" "use the recursive algorithm due to McNaughton / Zielonka";;
+let parse_args args =
+	let speclist = [(["--everylevel"; "-el"], Arg.Unit (fun _ -> preprocess_every_level := true),
+	                 "\n     run the preprocessing on every recursive descent, not only on the input game")] in
+	Tcsargs.SimpleArgs.parsearr args speclist (fun _ -> ()) "Recursive algorithm\n"
+		Tcsargs.SimpleArgs.argprint_help Tcsargs.SimpleArgs.argprint_bad;;
+
+let register _ = Solverregistry.register_solver_factory (fun args -> preprocess_every_level := false; parse_args args; solve) "recursive" "re" "use the recursive algorithm due to McNaughton / Zielonka";;
