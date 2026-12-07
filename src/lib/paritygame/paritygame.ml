@@ -28,29 +28,121 @@ let nd_show = string_of_int
 
 let ns_nodeCompare (a : int) (b : int) = compare a b
 
+(* A node set is either a sorted, duplicate-free int array or an AVL tree.
+   Both are persistent: arrays are never modified after construction.
+   Successor and predecessor sets of games that are built in bulk are arrays,
+   so iterating over them is a plain loop and pg_get_successors does not
+   allocate. Sets that grow element by element switch to a tree once they
+   are larger than [ns_small], so ns_add stays O(log n). *)
+type nodeset =
+  | NsArr of node array
+  | NsTree of node TreeSet.t
 
+let ns_small = 16
 
-type nodeset = node TreeSet.t
+let ns_tree_empty = TreeSet.empty ns_nodeCompare
 
-let ns_isEmpty = TreeSet.is_empty
-let ns_compare = TreeSet.compare
-let ns_empty = TreeSet.empty ns_nodeCompare
-let ns_elem = TreeSet.mem
-let ns_fold f acc ns = TreeSet.fold (fun x y -> f y x) ns acc
-let ns_iter = TreeSet.iter
-let ns_filter = TreeSet.filter
-let ns_map = TreeSet.map
-let ns_size = TreeSet.cardinal
-let ns_exists = TreeSet.exists
-let ns_forall = TreeSet.for_all
-let ns_first = TreeSet.min_elt
-let ns_last = TreeSet.max_elt
-let ns_some = TreeSet.choose
-let ns_add = TreeSet.add
-let ns_del = TreeSet.remove
-let ns_union = TreeSet.union
-let ns_make = TreeSet.of_list ns_nodeCompare
-let ns_nodes = TreeSet.elements
+let ns_to_tree = function
+  | NsTree t -> t
+  | NsArr a -> Array.fold_left (fun t v -> TreeSet.add v t) ns_tree_empty a
+
+let ns_to_array = function
+  | NsArr a -> a
+  | NsTree t ->
+    let a = Array.make (TreeSet.cardinal t) 0 in
+    let i = ref 0 in
+    TreeSet.iter (fun v -> a.(!i) <- v; incr i) t;
+    a
+
+(* index of v in the sorted array a, or -1 *)
+let ns_bsearch (a : node array) (v : node) =
+  let lo = ref 0 and hi = ref (Array.length a - 1) and r = ref (-1) in
+  while !r < 0 && !lo <= !hi do
+    let m = (!lo + !hi) lsr 1 in
+    let x = a.(m) in
+    if x = v then r := m else if x < v then lo := m + 1 else hi := m - 1
+  done;
+  !r
+
+let ns_of_sorted_array a = NsArr a
+
+let ns_isEmpty = function NsArr a -> Array.length a = 0 | NsTree t -> TreeSet.is_empty t
+let ns_empty = NsArr [||]
+let ns_elem v = function NsArr a -> ns_bsearch a v >= 0 | NsTree t -> TreeSet.mem v t
+let ns_fold f acc = function
+  | NsArr a -> Array.fold_left f acc a
+  | NsTree t -> TreeSet.fold (fun x y -> f y x) t acc
+let ns_iter f = function NsArr a -> Array.iter f a | NsTree t -> TreeSet.iter f t
+let ns_size = function NsArr a -> Array.length a | NsTree t -> TreeSet.cardinal t
+let ns_exists f = function NsArr a -> Array.exists f a | NsTree t -> TreeSet.exists f t
+let ns_forall f = function NsArr a -> Array.for_all f a | NsTree t -> TreeSet.for_all f t
+let ns_first = function
+  | NsArr a -> if Array.length a = 0 then raise Not_found else a.(0)
+  | NsTree t -> TreeSet.min_elt t
+let ns_last = function
+  | NsArr a -> let n = Array.length a in if n = 0 then raise Not_found else a.(n - 1)
+  | NsTree t -> TreeSet.max_elt t
+let ns_nodes = function NsArr a -> Array.to_list a | NsTree t -> TreeSet.elements t
+
+let ns_compare a b =
+  match (a, b) with
+  | (NsTree s, NsTree t) -> TreeSet.compare s t
+  | _ -> compare (ns_to_array a) (ns_to_array b)
+
+let ns_filter f = function
+  | NsArr a -> NsArr (Array.of_list (List.filter f (Array.to_list a)))
+  | NsTree t -> NsTree (TreeSet.filter f t)
+
+let ns_map f ns = NsTree (ns_fold (fun t v -> TreeSet.add (f v) t) ns_tree_empty ns)
+
+let ns_add v = function
+  | NsArr a as ns ->
+    let n = Array.length a in
+    if ns_bsearch a v >= 0 then ns
+    else if n >= ns_small then NsTree (TreeSet.add v (ns_to_tree ns))
+    else begin
+      let b = Array.make (n + 1) v in
+      let j = ref 0 in
+      while !j < n && a.(!j) < v do b.(!j) <- a.(!j); incr j done;
+      Array.blit a !j b (!j + 1) (n - !j);
+      NsArr b
+    end
+  | NsTree t -> NsTree (TreeSet.add v t)
+
+let ns_del v = function
+  | NsArr a as ns ->
+    let i = ns_bsearch a v in
+    if i < 0 then ns
+    else if Array.length a > ns_small then NsTree (TreeSet.remove v (ns_to_tree ns))
+    else begin
+      let n = Array.length a in
+      let b = Array.make (n - 1) 0 in
+      Array.blit a 0 b 0 i;
+      Array.blit a (i + 1) b i (n - 1 - i);
+      NsArr b
+    end
+  | NsTree t -> NsTree (TreeSet.remove v t)
+
+let ns_union a b =
+  match (a, b) with
+  | (NsArr x, NsArr y) ->
+    let nx = Array.length x and ny = Array.length y in
+    let r = Array.make (nx + ny) 0 in
+    let i = ref 0 and j = ref 0 and k = ref 0 in
+    while !i < nx || !j < ny do
+      let v =
+        if !j >= ny || (!i < nx && x.(!i) < y.(!j)) then (let v = x.(!i) in incr i; v)
+        else if !i >= nx || y.(!j) < x.(!i) then (let v = y.(!j) in incr j; v)
+        else (let v = x.(!i) in incr i; incr j; v) in
+      r.(!k) <- v; incr k
+    done;
+    NsArr (Array.sub r 0 !k)
+  | _ -> NsTree (TreeSet.union (ns_to_tree a) (ns_to_tree b))
+
+let ns_make l = NsArr (Array.of_list (List.sort_uniq ns_nodeCompare l))
+
+(* turn a tree into an array; used when a game has been built edge by edge *)
+let ns_pack ns = match ns with NsArr _ -> ns | NsTree _ -> NsArr (ns_to_array ns)
 
 
 
@@ -112,7 +204,7 @@ let ns_find f ns =
   try ns_iter (fun v -> if f v then raise (Ns_found v)) ns; raise Not_found
   with Ns_found v -> v
 
-let ns_some = TreeSet.choose
+let ns_some = ns_first
 
 let ns_random ws =
   let i = ref (Random.int (ns_size ws)) in
@@ -159,7 +251,16 @@ let even pr = pr mod 2 = 0
  * Parity Game Definitions                                    *
  **************************************************************)
 
-type paritygame = (priority * player * nodeset * nodeset * string option) array
+(* One array per attribute. prio.(v) < 0 marks an undefined node.
+   succ/pred hold persistent node sets (see nodeset above); games built in
+   bulk have sorted arrays there. *)
+type paritygame = {
+  prio  : priority array;
+  owner : player array;
+  succ  : nodeset array;
+  pred  : nodeset array;
+  desc  : string option array;
+}
 		    
 type solution = player array
 type strategy = node array
@@ -173,47 +274,53 @@ type global_solver = (paritygame -> solution * strategy)
  * independent functions should be listed below               *
  **************************************************************)
 
-let pg_create n = Array.make n (-1, -1, ns_empty, ns_empty, None)
+let pg_create n = {
+  prio = Array.make n (-1);
+  owner = Array.make n (-1);
+  succ = Array.make n ns_empty;
+  pred = Array.make n ns_empty;
+  desc = Array.make n None;
+}
 
-let pg_sort = Array.sort
+let pg_size game = Array.length game.prio
 
-let pg_size = Array.length
-
-let pg_isDefined game v =
-  (* prof_access v prof_definedcheck; *)
-  let (p,_,_,_,_) = game.(v) in p >= 0
+let pg_isDefined game v = game.prio.(v) >= 0
   
-let pg_get_node pg i = pg.(i)
-let pg_set_node' pg i node = pg.(i) <- node
+let pg_get_node pg i = (pg.prio.(i), pg.owner.(i), pg.succ.(i), pg.pred.(i), pg.desc.(i))
+let pg_set_node' pg i (pr, pl, succs, preds, desc) =
+  pg.prio.(i) <- pr; pg.owner.(i) <- pl; pg.succ.(i) <- succs; pg.pred.(i) <- preds; pg.desc.(i) <- desc
+
+let pg_sort cmp game =
+  let a = Array.init (pg_size game) (pg_get_node game) in
+  Array.sort cmp a;
+  Array.iteri (pg_set_node' game) a
 
 let pg_iterate f game =
   for i=0 to (pg_size game) - 1 do
     if pg_isDefined game i then f i (pg_get_node game i)
   done
     
-let pg_map = Array.mapi
-let pg_map2 = Array.mapi
+let pg_map f game =
+  let game' = pg_create (pg_size game) in
+  for i = 0 to pg_size game - 1 do pg_set_node' game' i (f i (pg_get_node game i)) done;
+  game'
+
+let pg_map2 f game = Array.init (pg_size game) (fun i -> f i (pg_get_node game i))
 
 let pg_edge_iterate f pg =
-  pg_iterate (fun v -> fun (_,_,succs,_,_) -> ns_iter (fun w -> f v w) succs) pg
+  for v = 0 to pg_size pg - 1 do
+    if pg_isDefined pg v then ns_iter (fun w -> f v w) pg.succ.(v)
+  done
 		       
-let pg_find_desc pg desc = ArrayUtils.find (fun (_,_,_,_,desc') -> desc = desc') pg
+let pg_find_desc pg desc = ArrayUtils.find (fun desc' -> desc = desc') pg.desc
 
 let pg_add_edge gm v u =
-  (* prof_access v prof_successors; *)
-  (* prof_access u prof_predecessors; *)
-  let (pr,pl,succs,preds,desc) = pg_get_node gm v in
-  pg_set_node' gm v (pr, pl, ns_add u succs, preds, desc);
-  let (pr,pl,succs,preds,desc) = pg_get_node gm u in
-  pg_set_node' gm u (pr, pl, succs, ns_add v preds, desc)
+  gm.succ.(v) <- ns_add u gm.succ.(v);
+  gm.pred.(u) <- ns_add v gm.pred.(u)
 	      	    
 let pg_del_edge gm v u =
-  (* prof_access v prof_successors; *)
-  (* prof_access u prof_predecessors; *)
-  let (pr,pl,succs,preds,desc) = pg_get_node gm v in
-  pg_set_node' gm v (pr, pl, ns_del u succs, preds, desc);
-  let (pr,pl,succs,preds,desc) = pg_get_node gm u in
-  pg_set_node' gm u (pr, pl, succs, ns_del v preds, desc)
+  gm.succ.(v) <- ns_del u gm.succ.(v);
+  gm.pred.(u) <- ns_del v gm.pred.(u)
 
 
 
@@ -224,40 +331,38 @@ let pg_del_edge gm v u =
 (* for internal use only! *)
 let pg_set_node pg i pr pl succs preds desc = pg_set_node' pg i (pr, pl, succs, preds, desc);;
 
-let pg_get_priority pg i =
-  (* prof_access i prof_priority; *)
-  let (pr, _, _, _, _) = pg_get_node pg i in pr
-
-let pg_set_priority pg i pr =
-  (* prof_access i prof_priority; *)
-  let (_, pl, succs, preds, desc) = pg_get_node pg i in
-  pg_set_node pg i pr pl succs preds desc
-
-let pg_get_owner pg i =
-  (* prof_access i prof_owner; *)
-  let (_, pl, _, _, _) = pg_get_node pg i in pl
-
-let pg_set_owner pg i pl =
-  (* prof_access i prof_owner; *)
-  let (pr, _, succs, preds, desc) = pg_get_node pg i in
-  pg_set_node pg i pr pl succs preds desc
-
-let pg_get_desc pg i = let (_, _, _, _, desc) = pg_get_node pg i in desc
-
-let pg_set_desc pg i desc = let (pr, pl, succs, preds, _) = pg_get_node pg i in
-			    pg_set_node pg i pr pl succs preds desc
+let pg_get_priority pg i = pg.prio.(i)
+let pg_set_priority pg i pr = pg.prio.(i) <- pr
+let pg_get_owner pg i = pg.owner.(i)
+let pg_set_owner pg i pl = pg.owner.(i) <- pl
+let pg_get_desc pg i = pg.desc.(i)
+let pg_set_desc pg i desc = pg.desc.(i) <- desc
 
 let pg_get_desc' pg i = match pg_get_desc pg i with None -> "" | Some s -> s
 
 let pg_set_desc' pg i desc = pg_set_desc pg i (if desc = "" then None else Some desc)
 
-let pg_get_successors pg i =
-  (* prof_access i prof_successors; *)
-    let (_,_,succs,_,_) = pg_get_node pg i in succs
-						
-let pg_get_predecessors pg i =
-  (* prof_access i prof_predecessors; *)
-  let (_,_,_,preds,_) = pg_get_node pg i in preds
+let pg_get_successors pg i = pg.succ.(i)
+let pg_get_predecessors pg i = pg.pred.(i)
+
+(* allocation-free adjacency access *)
+let pg_succ_count pg v = ns_size pg.succ.(v)
+let pg_pred_count pg v = ns_size pg.pred.(v)
+let pg_iter_succ f pg v = ns_iter f pg.succ.(v)
+let pg_iter_pred f pg v = ns_iter f pg.pred.(v)
+let pg_fold_succ f acc pg v = ns_fold f acc pg.succ.(v)
+let pg_fold_pred f acc pg v = ns_fold f acc pg.pred.(v)
+let pg_exists_succ f pg v = ns_exists f pg.succ.(v)
+let pg_forall_succ f pg v = ns_forall f pg.succ.(v)
+let pg_has_edge pg v w = ns_elem w pg.succ.(v)
+
+(* convert all adjacency sets to sorted arrays, e.g. after building a game
+   edge by edge *)
+let pg_pack pg =
+  for v = 0 to pg_size pg - 1 do
+    pg.succ.(v) <- ns_pack pg.succ.(v);
+    pg.pred.(v) <- ns_pack pg.pred.(v)
+  done
 
 
 let pg_node_count game =
@@ -276,20 +381,37 @@ let pg_edge_count game =
 	done;
 	!count;;
 
+(* node sets are persistent, so copying the arrays is a deep copy *)
 let pg_copy pg =
-	let pg' = pg_create (pg_size pg) in
-	pg_iterate (fun i -> fun (pr, pl, succs, preds, desc) -> pg_set_node pg' i pr pl succs preds desc) pg;
-	pg';;
+  let n = pg_size pg in
+  let pg' = pg_create n in
+  for i = 0 to n - 1 do
+    if pg_isDefined pg i then pg_set_node' pg' i (pg_get_node pg i)
+  done;
+  pg'
 
+(* bulk construction: successor lists are sorted once, predecessor arrays
+   are filled in a second pass, all adjacency sets end up as arrays *)
 let pg_init n f =
   let game = pg_create n in
+  let succs = Array.make n [||] in
+  let indeg = Array.make n 0 in
   for i=0 to n-1 do
-    let (pr,pl,succs,name) = f i in
-    pg_set_priority game i pr;
-    pg_set_owner game i pl;
-    pg_set_desc game i name;
-    List.iter (fun w -> pg_add_edge game i w) succs
+    let (pr,pl,ws,name) = f i in
+    game.prio.(i) <- pr;
+    game.owner.(i) <- pl;
+    game.desc.(i) <- name;
+    let a = Array.of_list (List.sort_uniq ns_nodeCompare ws) in
+    succs.(i) <- a;
+    Array.iter (fun w -> indeg.(w) <- indeg.(w) + 1) a
   done;
+  let preds = Array.map (fun d -> Array.make d 0) indeg in
+  let fill = Array.make n 0 in
+  for i = 0 to n-1 do
+    game.succ.(i) <- NsArr succs.(i);
+    Array.iter (fun w -> preds.(w).(fill.(w)) <- i; fill.(w) <- fill.(w) + 1) succs.(i)
+  done;
+  for i = 0 to n-1 do game.pred.(i) <- NsArr preds.(i) done;
   game;;
 
   
@@ -456,7 +578,7 @@ let format_game gm =
   "[" ^
   String.concat ";"
                 (List.filter (fun s -> s <> "")
-                             (Array.to_list (pg_map (fun i -> fun (p,pl,ws,_,_) ->
+                             (Array.to_list (pg_map2 (fun i -> fun (p,pl,ws,_,_) ->
                                               if p <> -1 then string_of_int i ^ ":" ^ string_of_int p ^ "," ^
                                                               string_of_int pl ^ ",{" ^
                                                               String.concat "," (List.map string_of_int (ns_nodes ws))
@@ -929,45 +1051,53 @@ let show_sccs sccs topology roots =
  * Attractor Closure                                          *
  **************************************************************)
 
+(* Attractor of [region] for [player], restricted to nodes satisfying
+   [includeNode]. Nodes of the region count as attracted from the start; they
+   belong to the result if [include_region] holds, or if they are attracted
+   by the region themselves. A player node needs one successor that satisfies
+   [includeNode] and is attracted; an opponent node needs all its successors
+   to be attracted. Escape counters make this linear in the number of edges
+   looked at: each attracted node is dequeued once, and each of its incoming
+   edges is processed once. *)
 let attr_closure_inplace' (game: paritygame) strategy player region include_region includeNode overwrite_strat =
-  let message _ _ = () in
-  let attr = ref ns_empty in
+  let size = ns_size region in
+  let attracted = Hashtbl.create (2 * size + 16) in   (* counts as attracted *)
+  let added = Hashtbl.create (2 * size + 16) in       (* in the result *)
+  let escapes = Hashtbl.create 64 in
+  let result = ref [] in
   let todo = Queue.create () in
-
-  let schedule_predecessors v = ns_iter (fun w -> if includeNode w then (
-                                                    message 3 (fun _ -> "    Scheduling node " ^ string_of_int w ^
-                                                                        " for attractor check\n");
-                                                    Queue.add w todo)
-                                                    )
-                                          (pg_get_predecessors game v)
+  ns_iter (fun v ->
+    Hashtbl.replace attracted v ();
+    if include_region then (Hashtbl.replace added v (); result := v :: !result);
+    Queue.add v todo) region;
+  let add v =
+    Hashtbl.replace added v ();
+    result := v :: !result;
+    if not (Hashtbl.mem attracted v) then (
+      Hashtbl.replace attracted v ();
+      Queue.add v todo)
   in
-
-  let inattr v = ns_elem v !attr || ((not include_region) && ns_elem v region) in
-
-  ns_iter (fun v -> if include_region then attr := ns_add v !attr;
-			 schedule_predecessors v) region;
-
   while not (Queue.is_empty todo) do
-    let v = Queue.take todo in
-    if not (ns_elem v !attr)
-    then let pl' = pg_get_owner game v in
-	 let ws = pg_get_successors game v in
-         if pl'=player
-         then let w = ns_fold (fun b -> fun w -> if (not (includeNode w)) || (b > -1 || not (inattr w)) then b else w) (-1) ws in
-              if w > -1 then (message 3 (fun _ -> "    Node " ^ string_of_int v ^ " is in the attractor because of " ^
-                                         string_of_int v ^ "->" ^ string_of_int w ^ "\n");
-                              attr := ns_add v !attr;
-                              if overwrite_strat || strategy.(v) < 0
-                              then strategy.(v) <- w;
-                              schedule_predecessors v)
-              else message 3 (fun _ -> "    Node " ^ string_of_int v ^ " is not (yet) found to be in the attractor\n")
-         else if ns_fold (fun b -> fun w -> b && (inattr w)) true ws
-              then (message 3 (fun _ -> "    Node " ^ string_of_int v ^ " is in the attractor because all successors are so");
-                    attr := ns_add v !attr;
-                    schedule_predecessors v)
-              else message 3 (fun _ -> "    Node " ^ string_of_int v ^ " is not (yet) found to be in the attractor\n")
+    let u = Queue.take todo in
+    let u_included = includeNode u in
+    pg_iter_pred (fun v ->
+      if includeNode v && not (Hashtbl.mem added v) then begin
+        if pg_get_owner game v = player then begin
+          if u_included then begin
+            if overwrite_strat || strategy.(v) < 0 then strategy.(v) <- u;
+            add v
+          end
+        end else begin
+          let c = match Hashtbl.find_opt escapes v with
+            | Some c -> c
+            | None -> pg_succ_count game v in
+          let c = c - 1 in
+          Hashtbl.replace escapes v c;
+          if c = 0 then add v
+        end
+      end) game u
   done;
-  !attr;;
+  ns_make !result;;
 
 
 let attr_closure_inplace game strategy player region =
@@ -1203,7 +1333,7 @@ let compute_priority_reach_array game player =
         )
     in
     let game' = pg_copy game in
-    let maxvalues = Array.make_matrix (Array.length game') (1 + maxprspm) 1 in
+    let maxvalues = Array.make_matrix (pg_size game') (1 + maxprspm) 1 in
     calc_iter game' maxvalues;
     maxvalues;;
 

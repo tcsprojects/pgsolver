@@ -48,26 +48,34 @@ let solve_single_player_scc game player =
   let temp_strat = str_make n in
   let solution = sol_make n in
   
-  let clear_visited _ = str_iter (fun v _ -> str_set temp_strat v nd_undef) temp_strat in
-  
+  (* temp_strat.(w) is only valid if stamp.(w) = !cur; this avoids clearing
+     an array of size n for every candidate node *)
+  let stamp = Array.make n 0 in
+  let cur = ref 0 in
+  let visited w = stamp.(w) = !cur && str_get temp_strat w != nd_undef in
+  let clear_visited _ = incr cur in
+
   let can_reach_itself v pr =
     let queue = SingleOccQueue.create () in
+    let seen = ref [] in
     let rec can_reach _ = if SingleOccQueue.is_empty queue then
 			     false
 			   else
 			     begin
 			       let (w,u) = SingleOccQueue.take queue in
-			       if str_get temp_strat w != nd_undef || (let pr' = pg_get_priority game w in pr' > pr && not (prio_good_for_player pr' player)) then
+			       if visited w || (let pr' = pg_get_priority game w in pr' > pr && not (prio_good_for_player pr' player)) then
 				 can_reach ()
 			       else
 				 begin
+				   stamp.(w) <- !cur;
 				   str_set temp_strat w u;
+				   seen := w :: !seen;
 				   if w=v then
 				     begin
-				       str_iter (fun i w -> if w != nd_undef then (
+				       List.iter (fun i ->
 							      sol_set solution i player;
-							      if pg_get_owner game i = player then str_set strategy i (str_get temp_strat i))
-						) temp_strat;
+							      if pg_get_owner game i = player then str_set strategy i (str_get temp_strat i)
+						) !seen;
 				       true
 				     end
 				   else

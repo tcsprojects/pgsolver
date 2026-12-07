@@ -1,30 +1,29 @@
 open Paritygame;;
 open Bytes;;
   
-let parse_init_parity_game in_channel = 
-	let game = ref (pg_create 0) in
-	let add v pr pl succs desc =
-	  pg_set_priority !game v pr;
-	  pg_set_owner !game v (if pl = 0 then plr_Even else plr_Odd);
-	  pg_set_desc !game v (if desc = "" then None else Some desc);
-	  List.iter (fun w -> pg_add_edge !game v w) succs
-	in
-	let queue = ref [] in
+(* Nodes are collected first and the game is built in bulk with pg_init, so
+   that all successor and predecessor sets become sorted arrays. *)
+let parse_init_parity_game in_channel =
+	let nodes = ref [] in
 	let max_node = ref (-1) in
-	let adder = ref (fun v pr pl succs desc ->
-		queue := (v, pr, pl, succs, desc)::!queue;
-		max_node := max !max_node v 
-	) in
 	let init_value = ref 0 in
-	Tcsgameparser.parse_parity_game (fun n ->
-		game := pg_create n;
-		adder := add
-	) (fun i -> init_value := i) !adder (fun _ -> ()) in_channel;
-	if !queue != [] then (
-		game := pg_create (!max_node + 1);
-		List.iter (fun (v, pr, pl, succs, desc) -> add v pr pl succs desc) !queue
-	);
-	(!init_value, !game)
+	let add v pr pl succs desc =
+		nodes := (v, pr, pl, succs, desc) :: !nodes;
+		max_node := max !max_node v
+	in
+	Tcsgameparser.parse_parity_game (fun n -> max_node := max !max_node (n - 1))
+		(fun i -> init_value := i) add (fun _ -> ()) in_channel;
+	let n = !max_node + 1 in
+	let tab = Array.make n None in
+	List.iter (fun ((v, _, _, _, _) as x) -> tab.(v) <- Some x) !nodes;
+	nodes := [];
+	let game = pg_init n (fun v ->
+		match tab.(v) with
+		  None -> (-1, plr_undef, [], None)
+		| Some (_, pr, pl, succs, desc) ->
+			(pr, (if pl = 0 then plr_Even else plr_Odd), succs, (if desc = "" then None else Some desc))
+	) in
+	(!init_value, game)
 
 let parse_parity_game in_channel = snd (parse_init_parity_game in_channel)
      

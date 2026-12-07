@@ -117,6 +117,23 @@ val pg_get_owner        : paritygame -> node -> player
 val pg_get_successors   : paritygame -> node -> nodeset
 val pg_get_predecessors : paritygame -> node -> nodeset
 
+(* Adjacency access without building node sets. Successor and predecessor
+   sets of games built with pg_init or the parser are sorted arrays, so these
+   are plain loops; pg_succ_count is O(1) for them. *)
+val pg_succ_count  : paritygame -> node -> int
+val pg_pred_count  : paritygame -> node -> int
+val pg_iter_succ   : (node -> unit) -> paritygame -> node -> unit
+val pg_iter_pred   : (node -> unit) -> paritygame -> node -> unit
+val pg_fold_succ   : ('a -> node -> 'a) -> 'a -> paritygame -> node -> 'a
+val pg_fold_pred   : ('a -> node -> 'a) -> 'a -> paritygame -> node -> 'a
+val pg_exists_succ : (node -> bool) -> paritygame -> node -> bool
+val pg_forall_succ : (node -> bool) -> paritygame -> node -> bool
+val pg_has_edge    : paritygame -> node -> node -> bool
+
+(* `pg_pack game' stores all successor and predecessor sets as sorted arrays;
+   useful after building a game edge by edge with pg_add_edge *)
+val pg_pack : paritygame -> unit
+
 val pg_set_priority     : paritygame -> node -> priority -> unit
 val pg_set_owner        : paritygame -> node -> player -> unit
 val pg_add_edge         : paritygame -> node -> node -> unit

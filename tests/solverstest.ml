@@ -106,6 +106,9 @@ let () =
         List.iteri (fun i (g, ref_sol) ->
           if pg_size g <= upto then begin
             incr checks;
+            (* solvers that use Random (genetic, ...) get a fixed seed; with
+               some seeds genetic runs for minutes (also in 4.5) *)
+            Random.init (1000 + i);
             match (try Ok ((solver args) (pg_copy g)) with e -> Error (Printexc.to_string e)) with
             | Error e -> fail (Printf.sprintf "%s: game %d raised %s" label i e)
             | Ok (sol, strat) ->
