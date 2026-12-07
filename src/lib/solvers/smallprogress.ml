@@ -43,7 +43,7 @@ let solve_scc_reach game player spmidx updspm =
 
 
 
-    let isTop spm = Array.fold_left (fun r (v, m) -> r && (v = m)) true spm in
+    let isTop (spm : (int * int) array) = Array.fold_left (fun r (v, m) -> r && (v = m)) true spm in
 
     let prog pr spmx spmy =
         let spmz = Array.copy spmx in
@@ -66,7 +66,7 @@ let solve_scc_reach game player spmidx updspm =
         spmz
     in
 
-    let less pr spmx spmy =
+    let less pr (spmx : (int * int) array) (spmy : (int * int) array) =
         let x i = fst spmx.(i) in
         let y i = fst spmy.(i) in
         let lesscmp i = (x i < y i) || ((x i < snd spmx.(i)) && (y i = snd spmy.(i))) in
@@ -90,7 +90,7 @@ let solve_scc_reach game player spmidx updspm =
             let x = spmidx.(i) in
             if (less 0 x y) && not (x = y) then (
                 message 3 (fun _ -> "Enqueuing predecessors of " ^ string_of_int i ^ " for " ^ plr_show player ^ "\n");
-                ns_iter (fun j -> SingleOccQueue.add j queue) (pg_get_predecessors game i);
+                ns_iter (fun j -> NodeQueue.add j queue) (pg_get_predecessors game i);
                 spmidx.(i) <- y;
                 message 3 (fun _ -> "Updating small progress measure for " ^ plr_show player ^ ": \n" ^ format_spmidx spmidx ^ "\n");
             )
@@ -98,8 +98,8 @@ let solve_scc_reach game player spmidx updspm =
     in
 
     let work queue =
-        if not (SingleOccQueue.is_empty queue) then (
-            let i = SingleOccQueue.take queue in
+        if not (NodeQueue.is_empty queue) then (
+            let i = NodeQueue.take queue in
             message 3 (fun _ -> "Dequeuing " ^ string_of_int i ^ " for " ^ plr_show player ^ "\n");
             update queue i
         )
@@ -107,12 +107,12 @@ let solve_scc_reach game player spmidx updspm =
 
 
 
-    let queue = SingleOccQueue.create () in
+    let queue = NodeQueue.create () in
     for i = 0 to n - 1 do
-        SingleOccQueue.add i queue;
+        NodeQueue.add i queue;
     done;
 
-    while not (SingleOccQueue.is_empty queue) do
+    while not (NodeQueue.is_empty queue) do
         work queue;
     done;
 
@@ -184,7 +184,7 @@ let solve' game =
     msg_tagged 3 (fun _ -> "\nInit small progress measure: \n" ^ format_spmidx spmidx ^ "\n");
 
 	(* Returns true iff the spm equals top w.r.t. player *)
-	let is_top spm player =
+	let is_top (spm : int array) player =
 		let res = ref true in
 		let i = ref 0 in
 		while !res && (!i <= maxprio) do
@@ -239,7 +239,7 @@ let solve' game =
     in
 
     (* Returns true iff x <_pr y w.r.t. player *)
-    let less player pr x y =
+    let less player pr (x : int array) (y : int array) =
         let rec less' pr' =
             if pr' > pr then (
                 if (plr_benefits pr' = player) || (x.(pr') = y.(pr'))
@@ -269,21 +269,21 @@ let solve' game =
 		Array.init (maxprio + 1) (fun k -> if k mod 2 = 0 then succ1.(k) else succ0.(k))
 	in
 	
-    let queue = SingleOccQueue.create () in
+    let queue = NodeQueue.create () in
 	let counter = ref 0 in
 	
 	let update_valid_for player =
 		
 		let temp = Array.make n true in
-		let temp_queue = SingleOccQueue.create () in
+		let temp_queue = NodeQueue.create () in
 		
 		for i = 0 to n - 1 do
-			SingleOccQueue.add i temp_queue;
+			NodeQueue.add i temp_queue;
 		done;
 		
-		while not (SingleOccQueue.is_empty temp_queue) do
+		while not (NodeQueue.is_empty temp_queue) do
 
-			let i = SingleOccQueue.take temp_queue in
+			let i = NodeQueue.take temp_queue in
 			if temp.(i) then (
 				if is_top spmidx.(i) player then temp.(i) <- false
 				else (let pr = pg_get_priority game i in
@@ -300,7 +300,7 @@ let solve' game =
 						 let upd = arr_maxarg tr_calc (fun q -> q) (less player 0) in
 						 if (less player 0 spmidx.(i) upd) then temp.(i) <- false
 				);
-				if not temp.(i) then ns_iter (fun j -> if temp.(j) then SingleOccQueue.add j temp_queue) (pg_get_predecessors game i)
+				if not temp.(i) then ns_iter (fun j -> if temp.(j) then NodeQueue.add j temp_queue) (pg_get_predecessors game i)
 			)
 		done;
 		
@@ -308,19 +308,19 @@ let solve' game =
 		  let op = plr_opponent player in
 			if temp.(i) && (not (is_top spmidx.(i) op)) then (
 				make_top spmidx.(i) op;
-				ns_iter (fun j -> SingleOccQueue.add j queue) (pg_get_predecessors game i)
+				ns_iter (fun j -> NodeQueue.add j queue) (pg_get_predecessors game i)
 			)
 		done
 
 	in
 	
     for i = 0 to n - 1 do
-        SingleOccQueue.add i queue;
+        NodeQueue.add i queue;
     done;
 
-	while not (SingleOccQueue.is_empty queue) do
+	while not (NodeQueue.is_empty queue) do
 	
-		let i = SingleOccQueue.take queue in
+		let i = NodeQueue.take queue in
 		
 		msg_tagged 3 (fun _ -> "Dequeuing " ^ string_of_int i ^ "\n");
 
@@ -333,7 +333,7 @@ let solve' game =
 		let less1 = less plr_Odd 0 spmidx.(i) upd in
 		if less0 || less1 then (
 			msg_tagged 3 (fun _ -> "Enqueuing predecessors of " ^ string_of_int i ^ "\n");
-			ns_iter (fun j -> SingleOccQueue.add j queue) (pg_get_predecessors game i);
+			ns_iter (fun j -> NodeQueue.add j queue) (pg_get_predecessors game i);
 			spmidx.(i) <- upd;
 			msg_tagged 3 (fun _ -> "Updating small progress measure: \n" ^ format_spmidx spmidx ^ "\n");
 		);

@@ -91,10 +91,10 @@ let priority_propagation_inplace pg =
 		else if pr > hi
 		then interval.(entry) <- (lo, pr)
 	in
-	let qu = SingleOccQueue.create () in
-	pg_iterate (fun i -> fun (pr,_,_,_,_) -> if pr >= 0 then SingleOccQueue.add i qu) pg;
-	while (not (SingleOccQueue.is_empty qu)) do
-		let i = SingleOccQueue.take qu in
+	let qu = NodeQueue.create () in
+	pg_iterate (fun i -> fun (pr,_,_,_,_) -> if pr >= 0 then NodeQueue.add i qu) pg;
+	while (not (NodeQueue.is_empty qu)) do
+		let i = NodeQueue.take qu in
 		let pr = pg_get_priority pg i in
 		let succs = pg_get_successors pg i in
 		let preds = pg_get_predecessors pg i in
@@ -111,9 +111,9 @@ let priority_propagation_inplace pg =
 			let (lopred, hipred) = wasminpred.(i) in
 			let (losucc, hisucc) = wasminsucc.(i) in
 			if (lopred >= 0) && (lopred <= maxpr)
-			then ns_iter (fun j -> if pg_get_priority pg j < maxpr then SingleOccQueue.add j qu) succs;
+			then ns_iter (fun j -> if pg_get_priority pg j < maxpr then NodeQueue.add j qu) succs;
 			if (losucc >= 0) && (losucc <= maxpr)
-			then ns_iter (fun j -> if pg_get_priority pg j < maxpr then SingleOccQueue.add j qu) preds;
+			then ns_iter (fun j -> if pg_get_priority pg j < maxpr then NodeQueue.add j qu) preds;
 			if (maxpr >= hipred)
 			then wasminpred.(i) <- (-1, -1)
 			else if (maxpr >= lopred) && (maxpr < hipred)

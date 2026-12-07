@@ -65,7 +65,7 @@ val ns_nodes   : nodeset -> node list
  * Warning: the types may become abstract in the future       *
  **************************************************************)
 
-type player 
+type player = private int   (* private: comparisons on players compile to integer comparisons *)
 type priority = int
 
 val plr_Even  : player
@@ -184,6 +184,16 @@ val pg_sort                   : ((priority * player * nodeset * nodeset * string
 
 type solution = player array
 type strategy = node array
+
+(* A FIFO queue of nodes in which each node occurs at most once (like
+   Tcsqueue.SingleOccQueue, specialised to nodes) *)
+module NodeQueue : sig
+  type t
+  val create   : unit -> t
+  val is_empty : t -> bool
+  val take     : t -> node
+  val add      : node -> t -> unit
+end
 
 (* create solution spaces for a parity game *)
 val sol_create : paritygame -> solution                       (* initially, every node is won by player plr_undef *)

@@ -415,15 +415,15 @@ let solve' game =
 
     (* create and initialize queue of dirty states
      * the queue itself ensures that each element occurs at most once. *)
-    let queue = SingleOccQueue.create () in
+    let queue = NodeQueue.create () in
     for i = 0 to n - 1 do
-        SingleOccQueue.add i queue;
+        NodeQueue.add i queue;
     done;
 
     (* update until queue is empty *)
     if !verbosity >= 2 then log_info ("refining..");
-    while not (SingleOccQueue.is_empty queue) do
-        let v = SingleOccQueue.take queue in
+    while not (NodeQueue.is_empty queue) do
+        let v = NodeQueue.take queue in
         let vplayer = pg_get_owner game v in
         let succs = pg_get_successors game v in
         if !verbosity >= 2 then log_verb ("Dequeued state: " ^ (string_of_int v)
@@ -449,7 +449,7 @@ let solve' game =
                   ^ (string_of_int v)
                   ^ " : " ^ (ns_format predecessors)
                 );
-                ns_iter (fun j -> SingleOccQueue.add j queue) predecessors;
+                ns_iter (fun j -> NodeQueue.add j queue) predecessors;
             )
             else (
                 if !verbosity >= 3 then log_debug ("candidate measure "

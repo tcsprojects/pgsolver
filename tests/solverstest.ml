@@ -12,6 +12,7 @@ open Paritygame
 (* name, solver args, largest game size; SAT-based solvers are slow *)
 let solvers = [
   ("recursive", [||], 150);
+  ("recursive", [|"-el"|], 150);   (* copy-based, preprocessing on every level *)
   ("bigstep", [||], 40);
   ("dominiondec", [||], 40);
   ("fpiter", [||], 40);

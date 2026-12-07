@@ -113,7 +113,6 @@ let ns_del v = function
   | NsArr a as ns ->
     let i = ns_bsearch a v in
     if i < 0 then ns
-    else if Array.length a > ns_small then NsTree (TreeSet.remove v (ns_to_tree ns))
     else begin
       let n = Array.length a in
       let b = Array.make (n - 1) 0 in
@@ -431,6 +430,30 @@ let pg_remove_edges game edges =
   
 
  
+(* A FIFO queue of nodes in which each node occurs at most once; the same
+   interface as Tcsqueue.SingleOccQueue, with membership in a byte array
+   instead of a polymorphic tree set *)
+module NodeQueue = struct
+  type t = { q : node Queue.t; mutable mem : Bytes.t }
+  let create () = { q = Queue.create (); mem = Bytes.make 64 '\000' }
+  let is_empty nq = Queue.is_empty nq.q
+  let take nq =
+    let i = Queue.take nq.q in
+    Bytes.unsafe_set nq.mem i '\000';
+    i
+  let add i nq =
+    let len = Bytes.length nq.mem in
+    if i >= len then begin
+      let m = Bytes.make (max (i + 1) (2 * len)) '\000' in
+      Bytes.blit nq.mem 0 m 0 len;
+      nq.mem <- m
+    end;
+    if Bytes.unsafe_get nq.mem i = '\000' then begin
+      Bytes.unsafe_set nq.mem i '\001';
+      Queue.add i nq.q
+    end
+end
+
 (**************************************************************
  * Solutions                                                  *
  **************************************************************)
@@ -524,9 +547,10 @@ let print_solution_strategy_parsable sol strat =
                 print_int strat.(i)
             );
             print_char ';';
-            print_newline ()
+            print_char '\n'
         )
-    done;;
+    done;
+	flush stdout;;
         
 let to_dotty game solution strategy h =
   let encode i = "N" ^ (string_of_int i) in
@@ -639,16 +663,19 @@ let pg_max_prio_for pg player =
 let pg_get_index pg = pg_max_prio pg - pg_min_prio pg + 1;;
 
 let pg_prio_nodes pg p =
-  let l = ref ns_empty in
+  let l = ref [] in
   for i = (pg_size pg)-1 downto 0 do
-    if pg_get_priority pg i = p then l := ns_add i !l
+    if pg_get_priority pg i = p then l := i :: !l
   done;
-  !l
+  ns_of_sorted_array (Array.of_list !l)
 
 let pg_get_selected_priorities game pred =
-  let prios = ref ns_empty in
-  pg_iterate (fun v -> fun (pr,_,_,_,_) -> if pred pr then prios := ns_add pr !prios) game;
-  ns_nodes !prios
+  let prios = ref [] in
+  for v = 0 to pg_size game - 1 do
+    let pr = pg_get_priority game v in
+    if pr >= 0 && pred pr then prios := pr :: !prios
+  done;
+  List.sort_uniq Int.compare !prios
 
 let pg_get_priorities game = pg_get_selected_priorities game (fun _ -> true)
 
@@ -657,28 +684,28 @@ let pg_get_priorities game = pg_get_selected_priorities game (fun _ -> true)
  **************************************************************)
 
 let collect_nodes game pred =
-    let l = ref ns_empty in
+    let l = ref [] in
     for i = (pg_size game) - 1 downto 0 do
-    	if pg_isDefined game i && (pred i (pg_get_node game i)) then l := ns_add i !l
+    	if pg_isDefined game i && (pred i (pg_get_node game i)) then l := i :: !l
     done;
-    !l;;
+    ns_of_sorted_array (Array.of_list !l);;
 
 let collect_nodes_by_prio game pred =
 	collect_nodes game (fun _ (pr, _, _, _, _) -> pred pr);;
 
 let collect_nodes_by_owner game pred =
-  let ltrue = ref ns_empty in
-  let lfalse = ref ns_empty in
+  let ltrue = ref [] in
+  let lfalse = ref [] in
   for i = pg_size game - 1 downto 0 do
     if pg_isDefined game i then
       begin
 	if pred (pg_get_owner game i) then
-	  ltrue := ns_add i !ltrue
+	  ltrue := i :: !ltrue
 	else
-	  lfalse := ns_add i !lfalse
+	  lfalse := i :: !lfalse
       end
   done;
-  (!ltrue, !lfalse)
+  (ns_of_sorted_array (Array.of_list !ltrue), ns_of_sorted_array (Array.of_list !lfalse))
 
 let collect_max_prio_nodes game =
 	let m = pg_max_prio game in
@@ -759,40 +786,26 @@ let subgame_by_strat_pl game strat pl =
 	);;
 
 let subgame_by_list game li =
-  (* Very dirty solution: original game is being destroyed temporarily and restored in the end.
-     Maybe better to use separate data structures to store information about renaming and which nodes have been visited.
-     I am also not sure that it is correct anymore. Does pg_add_edge know the right new names in the subgame to store predecessor information? - ML *) 
-    let n = ns_size li in
-    let g = pg_create n in
-    let i = ref 0 in
-    ns_iter (fun arri ->
-               let (pr, pl, succs, preds, desc) = pg_get_node game arri in
-               pg_set_priority game arri (-2);
-	       pg_set_owner game arri !i; (* dirty code: player int values are used to remember the re-mapping of node names *) 
-               pg_set_priority g !i pr;
-	       pg_set_owner g !i pl;
-	       pg_set_desc g !i desc;
-               incr i
-    ) li;
-    i := 0;
-    ns_iter (fun arri ->
-               (* let pr = pg_get_priority g !i in   (* seemingly unused code *)
-	       let pl = pg_get_owner g !i in *)
-               let l = ref [] in
-               ns_iter (fun w -> let h = pg_get_priority game w in (* dirty code: priority int values are used to remember visitation status of a node *)
-				 let k = pg_get_owner game w in (* dirty code: player int value is actually referring to old node name *) 
-				 if h = -2 then l := k::!l
-		       ) (pg_get_successors game arri);
-	       List.iter (fun w -> pg_add_edge g !i w) !l;
-               incr i
-    ) li;
-    i := 0;
-    ns_iter (fun arri ->
-	       pg_set_priority game arri (pg_get_priority g !i);
-	       pg_set_owner game arri (pg_get_owner g !i);
-               incr i 
-    ) li;
-    g;;
+    (* the nodes of [li] are renamed 0..k-1 in increasing order; [index] maps
+       an old name to the new one or -1 (a Hashtbl for small subgames of large
+       games, an array otherwise) *)
+    let nodes = ns_to_array li in
+    let k = Array.length nodes in
+    let index =
+      if 8 * k >= pg_size game then begin
+        let a = Array.make (pg_size game) (-1) in
+        Array.iteri (fun i v -> a.(v) <- i) nodes;
+        (fun w -> a.(w))
+      end else begin
+        let h = Hashtbl.create (2 * k + 1) in
+        Array.iteri (fun i v -> Hashtbl.replace h v i) nodes;
+        (fun w -> match Hashtbl.find_opt h w with Some j -> j | None -> -1)
+      end
+    in
+    pg_init k (fun i ->
+      let v = nodes.(i) in
+      let succs = pg_fold_succ (fun l w -> let j = index w in if j >= 0 then j :: l else l) [] game v in
+      (pg_get_priority game v, pg_get_owner game v, succs, pg_get_desc game v));;
 
 (* DEPRECATED: use subgame_by_list instead; it has the graph information built in now
 let subgame_and_subgraph_by_list game tgraph li =
@@ -942,17 +955,18 @@ let strongly_connected_components (game: paritygame) (*tgraph*) =
   done;
 
   let sccs = DynArray.create ns_empty in
-  let topology = DynArray.create TreeSet.empty_def in
+  let int_set_empty = TreeSet.empty (fun (a:int) b -> Int.compare a b) in
+  let topology = DynArray.create int_set_empty in
   let scc_index = Array.make l (-1) in
   let next_index = ref 0 in
-  let roots = ref TreeSet.empty_def in
+  let roots = ref int_set_empty in
   let is_root = ref true in
 
   while !n >= 0 do
-    DynArray.insert topology !next_index TreeSet.empty_def;
+    DynArray.insert topology !next_index int_set_empty;
     is_root := true;
     todo := [index.(!n)];
-    let scc = ref ns_empty in
+    let scc = ref [] in
 
     while !todo <> [] do
       let v = List.hd !todo in
@@ -960,8 +974,8 @@ let strongly_connected_components (game: paritygame) (*tgraph*) =
 
       if not visited.(v) && dfsnum.(v) >= 0
       then (visited.(v) <- true;
-            scc := ns_add v !scc;
-            let succs = List.sort (fun x -> fun y -> compare dfsnum.(y) dfsnum.(x)) (ns_nodes (pg_get_predecessors game v)) in
+            scc := v :: !scc;
+            let succs = List.sort (fun x -> fun y -> Int.compare dfsnum.(y) dfsnum.(x)) (ns_nodes (pg_get_predecessors game v)) in
             todo := succs @ !todo;
             List.iter (fun w -> let c = scc_index.(w) in
                                 if c > -1
@@ -969,9 +983,10 @@ let strongly_connected_components (game: paritygame) (*tgraph*) =
                                       is_root := false))
                        succs)
     done;
-    DynArray.insert sccs !next_index !scc;
+    let scc = ns_make !scc in
+    DynArray.insert sccs !next_index scc;
     if !is_root then roots := TreeSet.add !next_index !roots;
-    ns_iter (fun v -> scc_index.(v) <- !next_index) !scc;
+    ns_iter (fun v -> scc_index.(v) <- !next_index) scc;
     incr next_index;
 
     while !n >= 0 && visited.(index.(!n)) do

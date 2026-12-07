@@ -342,12 +342,12 @@ let universal_solve_run options stats backend game' =
 
 	let dummy_decomposition game =
 		let n = pg_size game in
-		let l = ref ns_empty in
+		let l = ref [] in
 		let a = Array.make n (-1) in
-		pg_iterate (fun i _ -> l := ns_add i !l;
+		pg_iterate (fun i _ -> l := i :: !l;
 				       a.(i) <- 0
 			   ) game;
-		([|!l|], a, [|[]|], [0])
+		([|ns_make !l|], a, [|[]|], [0])
 	in
 
 	let strongly_connected_components' game =
@@ -377,7 +377,7 @@ let universal_solve_run options stats backend game' =
 
         let subgame_solve nodes solver =
            	timer_start stats.logistics_timing;
-        	let solved = ref ns_empty in
+        	let solved = ref [] in
             let sg = subgame_by_list game nodes in
            	timer_stop stats.logistics_timing;
             let (sol', strat') = solver sg in
@@ -392,12 +392,12 @@ let universal_solve_run options stats backend game' =
             for j = 0 to n - 1 do
                 sol.(idxmap.(j)) <- sol'.(j);
                 if sol'.(j) != plr_undef
-                then solved := ns_add idxmap.(j) !solved
+                then solved := idxmap.(j) :: !solved
                 else failwith "subgame was not solved!";
                 if (strat'.(j) >= 0) then strat.(idxmap.(j)) <- idxmap.(strat'.(j))
             done;
            	timer_stop stats.logistics_timing;
-            !solved
+            ns_make !solved
         in
 
         let solve_scc game recdepth =
@@ -495,11 +495,11 @@ let universal_solve_run options stats backend game' =
 				timer_start stats.universal_timing;
 				timer_start stats.logistics_timing;
 				let n = pg_size game in
-				let (w0, w1) = (ref ns_empty, ref ns_empty) in
+				let (w0, w1) = (ref [], ref []) in
 				let counter = ref 0 in
 				for i = 0 to n - 1 do
-				  if (sol.(i) = plr_Even) then w0 := ns_add i !w0;
-				  if (sol.(i) = plr_Odd) then w1 := ns_add i !w1;
+				  if (sol.(i) = plr_Even) then w0 := i :: !w0;
+				  if (sol.(i) = plr_Odd) then w1 := i :: !w1;
 				  if sol.(i) != plr_undef then incr counter;
 				  if not (pg_isDefined game i) || (pg_get_owner game i != sol.(i))
 				  then strat.(i) <- -1;
@@ -517,7 +517,7 @@ let universal_solve_run options stats backend game' =
                 		  timer_stop stats.logistics_timing;
                 		  timer_start stats.attractor_timing;
                 		  msg_tagged ATTRACTOR 0 (fun _ -> "Building attractor... ");
-                		  let (sol0, sol1) = attractor_closure_inplace_sol_strat game (fun _ -> true) sol strat !w0 !w1 in
+                		  let (sol0, sol1) = attractor_closure_inplace_sol_strat game (fun _ -> true) sol strat (ns_make !w0) (ns_make !w1) in
 				  
                 		  msg_plain ATTRACTOR 0 (fun _ -> "investigated " ^ (string_of_int (ns_size sol0 + ns_size sol1)) ^ ", adding "  ^ (string_of_int (ns_size (ns_union sol0 sol1) - !counter)) ^ "!\n");
 				  stat_addint [stats.attractor_investigated_nodes] (fun _ -> ns_size sol0 + ns_size sol1);
@@ -548,11 +548,13 @@ let universal_solve_run options stats backend game' =
         in
 	
         let attractor_closure init =
-          let q = SingleOccQueue.create () in
-          let attr = ref ns_empty in
-          ns_iter (fun i -> SingleOccQueue.add i q) init;
-          while (not (SingleOccQueue.is_empty q)) do
-            let v = SingleOccQueue.take q in
+          (* every node enters the queue once: init is a set, and other nodes
+             are queued only when they become solved *)
+          let q = Queue.create () in
+          let attr = ref [] in
+          ns_iter (fun i -> Queue.add i q) init;
+          while (not (Queue.is_empty q)) do
+            let v = Queue.take q in
             let winner = sol.(v) in
             let to_remove = ref [] in
             ns_iter (fun w ->
@@ -561,21 +563,21 @@ let universal_solve_run options stats backend game' =
         		 sol.(w) <- winner;
         		 touchedscc.(sccindex.(w)) <- true;
         		 strat.(w) <- v;
-        		 SingleOccQueue.add w q;
-        		 attr := ns_add w !attr
+        		 Queue.add w q;
+        		 attr := w :: !attr
         	       )
-        	       else if ns_size (pg_get_successors game w) = 1 then (
+        	       else if pg_succ_count game w = 1 then (
         		 sol.(w) <- winner;
         		 touchedscc.(sccindex.(w)) <- true;
-        		 SingleOccQueue.add w q;
-        		 attr := ns_add w !attr
+        		 Queue.add w q;
+        		 attr := w :: !attr
         	       )
         	       else to_remove := (w, v)::!to_remove
         	     )
         	    ) (pg_get_predecessors game v);
 	    pg_remove_edges game !to_remove;
           done;
-          !attr
+          ns_make !attr
         in
 	
         (************************************************************
@@ -712,11 +714,11 @@ let universal_solve_run options stats backend game' =
                 timer_stop stats.globalopt_remove_useless_self_cycles_timing;
 
                 if sinksl > 0 then (
-                    let (w0, w1) = (ref ns_empty, ref ns_empty) in
+                    let (w0, w1) = (ref [], ref []) in
                     List.iter (fun i ->
                     	let player = pg_get_owner game i in
                         let w = if player = plr_Even then w1 else w0 in
-                        w := ns_add i !w;
+                        w := i :: !w;
                         solution.(i) <- plr_opponent player;
                     ) sinks;
 
@@ -725,7 +727,7 @@ let universal_solve_run options stats backend game' =
                     
                 	msg_tagged ATTRACTOR 0 (fun _ -> "Building attractor... ");
                     let (sol0, sol1) = attractor_closure_inplace_sol_strat game (fun _ -> true)
-                                                                           solution strategy !w0 !w1 in
+                                                                           solution strategy (ns_make !w0) (ns_make !w1) in
                                                                            
                     let solcount = ns_size sol0 + ns_size sol1 in
                		msg_plain ATTRACTOR 0 (fun _ -> (string_of_int solcount) ^ " nodes added!\n");
@@ -767,14 +769,14 @@ let universal_solve_run options stats backend game' =
 
                 if not (selfcycles = []) then (
                     timer_start stats.logistics_timing;
-                    let nodes = ref ns_empty in
-                    let (w0, w1) = (ref ns_empty, ref ns_empty) in
+                    let nodes = ref [] in
+                    let (w0, w1) = (ref [], ref []) in
                     List.iter (fun (node, player, move) ->
-                        nodes := ns_add node !nodes;
+                        nodes := node :: !nodes;
                         solution.(node) <- player;
                         strategy.(node) <- move;
                         let w = if player = plr_Even then w0 else w1 in
-                        w := ns_add node !w
+                        w := node :: !w
                     ) selfcycles;
                     timer_stop stats.logistics_timing;
 
@@ -782,7 +784,7 @@ let universal_solve_run options stats backend game' =
                     timer_start stats.attractor_timing;
                 	msg_tagged ATTRACTOR 0 (fun _ -> "Building attractor... ");
                     let (sol0, sol1) = attractor_closure_inplace_sol_strat game (fun _ -> true)
-                                                                           solution strategy !w0 !w1 in
+                                                                           solution strategy (ns_make !w0) (ns_make !w1) in
                		msg_plain ATTRACTOR 0 (fun _ -> "investigated " ^ (string_of_int (ns_size sol0 + ns_size sol1)) ^ ", removing "  ^ (string_of_int (ns_size (ns_union sol0 sol1))) ^ "!\n");
 
                     stat_addint [stats.attractor_investigated_nodes] (fun _ -> ns_size sol0 + ns_size sol1);
@@ -850,13 +852,13 @@ let universal_solve_fallback options backend fallback =
 
 let universal_solve_by_player_solver options solver game =
 	let (sol, strat) = universal_solve options (fun g -> solver g plr_Even) game in
-	let solved = ref ns_empty in
+	let solved = ref [] in
 	let n = pg_size game in
 	for i = 0 to n - 1 do
-		if sol.(i) = plr_Even then solved := ns_add i !solved
+		if sol.(i) = plr_Even then solved := i :: !solved
 	done;
 	let game' = pg_copy game in
-	pg_remove_nodes game' !solved;
+	pg_remove_nodes game' (ns_make !solved);
 	let (sol', strat') = universal_solve options (fun g -> solver g plr_Odd) game' in
 	for i = 0 to n - 1 do
 		if sol'.(i) = plr_Odd then (
