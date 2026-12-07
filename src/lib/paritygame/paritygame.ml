@@ -4,6 +4,7 @@ open Tcsarray;;
 open Tcsset;;
 open Tcslist;;
 open Tcsgraph;;
+open Pgdyngraph;;
 (* open Pgprofiling;; *)
 
 (**************************************************************

@@ -429,7 +429,7 @@ val compute_priority_reach_array': paritygame -> int array array
  * Dynamic Parity Game                                        *
  **************************************************************)
 
-type dynamic_paritygame = (priority * player * string option) Tcsgraph.DynamicGraph.dynamic_graph
+type dynamic_paritygame = (priority * player * string option) Pgdyngraph.DynamicGraph.dynamic_graph
 
 val paritygame_to_dynamic_paritygame: paritygame -> dynamic_paritygame
 

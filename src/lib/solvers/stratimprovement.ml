@@ -7,6 +7,9 @@ open Paritygame ;;
 open Univsolve;;
 open Transformations;;
 
+(* hash tables and sets keyed by nodes use integer hashing/comparison *)
+module IntTbl = Hashtbl.Make (struct type t = int let equal (a : int) b = a = b let hash (x : int) = x land max_int end);;
+
 
 let solve' (game: paritygame) =
     (* let array_max a less = ArrayUtils.max_elt (fun x y -> if less x y then -1 else 1) a in *)
@@ -56,60 +59,60 @@ let solve' (game: paritygame) =
     let module Graph =
        struct
          let make n =
-         	(ref AscRewSet.empty, ref DescRelSet.empty, Hashtbl.create n)
+         	(ref AscRewSet.empty, ref DescRelSet.empty, IntTbl.create n)
 
-         let size (_, _, t) = Hashtbl.length t
+         let size (_, _, t) = IntTbl.length t
 
          let hasNode (a, d, t) n =
-         	Hashtbl.mem t n
+         	IntTbl.mem t n
 
          let hasEdge (a, d, t) n m =
-         	(hasNode (a, d, t) n) && TreeSet.mem m (snd (Hashtbl.find t n))
+         	(hasNode (a, d, t) n) && TreeSet.mem m (snd (IntTbl.find t n))
 
          let addNode (a, d, t) n =
          	if hasNode (a, d, t) n
          	then ()
          	else (a := AscRewSet.add n !a;
          	      d := DescRelSet.add n !d;
-         	      Hashtbl.add t n (TreeSet.empty_def, TreeSet.empty_def))
+         	      IntTbl.add t n ((TreeSet.empty Int.compare), (TreeSet.empty Int.compare)))
 
          let addEdge (a, d, t) n m =
          	addNode (a, d, t) n;
          	addNode (a, d, t) m;
-         	let (prevn, nextn) = Hashtbl.find t n in
-         	Hashtbl.replace t n (prevn, TreeSet.add m nextn);
-         	let (prevm, nextm) = Hashtbl.find t m in
-         	Hashtbl.replace t m (TreeSet.add n prevm, nextm)
+         	let (prevn, nextn) = IntTbl.find t n in
+         	IntTbl.replace t n (prevn, TreeSet.add m nextn);
+         	let (prevm, nextm) = IntTbl.find t m in
+         	IntTbl.replace t m (TreeSet.add n prevm, nextm)
 
          let delEdge (a, d, t) n m =
          	if hasEdge (a, d, t) n m
-         	then let (prevn, nextn) = Hashtbl.find t n in
-                 Hashtbl.replace t n (prevn, TreeSet.remove m nextn);
-                 let (prevm, nextm) = Hashtbl.find t m in
-                 Hashtbl.replace t m (TreeSet.remove n prevm, nextm)
+         	then let (prevn, nextn) = IntTbl.find t n in
+                 IntTbl.replace t n (prevn, TreeSet.remove m nextn);
+                 let (prevm, nextm) = IntTbl.find t m in
+                 IntTbl.replace t m (TreeSet.remove n prevm, nextm)
          	else ()
 
          let delNode (a, d, t) n =
          	if hasNode (a, d, t) n
-         	then let (prev, next) = Hashtbl.find t n in
+         	then let (prev, next) = IntTbl.find t n in
          		 (a := AscRewSet.remove n !a;
          	      d := DescRelSet.remove n !d;
          	      TreeSet.iter (fun i -> delEdge (a, d, t) i n) prev;
          	      TreeSet.iter (fun i -> delEdge (a, d, t) n i) next;
-         	      Hashtbl.remove t n)
+         	      IntTbl.remove t n)
          	else ()
 
          let prev (a, d, t) n =
-         	fst (Hashtbl.find t n)
+         	fst (IntTbl.find t n)
 
          let next (a, d, t) n =
-         	snd (Hashtbl.find t n)
+         	snd (IntTbl.find t n)
 
          let iterAsc (a, d, t) f = AscRewSet.iter f (!a)
 
          let iterDesc (a, d, t) f = DescRelSet.iter f (!d)
 
-         let iter (a, d, t) f = Hashtbl.iter f t
+         let iter (a, d, t) f = IntTbl.iter f t
 
          let subGraphByEdgePred gr pred =
          	let gr' = make 10 in
@@ -124,7 +127,7 @@ let solve' (game: paritygame) =
          		else (add x; TreeSet.iter iterate (nex x))
          	and add n =
          		addNode gr' n;
-         		let (pr, ne) = Hashtbl.find t n in
+         		let (pr, ne) = IntTbl.find t n in
          		(TreeSet.iter (fun x -> if (hasNode gr' x)
          		                       then addEdge gr' x n else ()) pr;
          		 TreeSet.iter (fun x -> if (hasNode gr' x)
@@ -133,7 +136,7 @@ let solve' (game: paritygame) =
            gr'
 
            let formatgraph (a, d, t) =
-           	Hashtbl.fold (fun n (_, e) s -> s ^ (string_of_int n) ^ (TreeSet.format string_of_int e) ^ "\n") t ""
+           	IntTbl.fold (fun n (_, e) s -> s ^ (string_of_int n) ^ (TreeSet.format string_of_int e) ^ "\n") t ""
 
     end in
 
@@ -167,19 +170,34 @@ let solve' (game: paritygame) =
     in
 
 
+    (* reach sets are marked with a stamp in [reach_mark] and listed as [members] *)
+    let reach_mark = Array.make n 0 in
+    let reach_ctr = ref 0 in
+
     let subvaluation valu gr w =
-      let rec buildReachSet w t s =
-      	TreeSet.fold (fun v s' -> if TreeSet.mem v s' then s'
-      	                         else buildReachSet v t (TreeSet.add v s')) (t w) s
+      (* the nodes reaching [start] backwards without passing through [skip] *)
+      let buildReachSet start skip =
+        incr reach_ctr;
+        let c = !reach_ctr in
+        let members = ref [start] in
+        reach_mark.(start) <- c;
+        let rec go x =
+          TreeSet.iter (fun v -> if v <> skip && reach_mark.(v) <> c then (
+                          reach_mark.(v) <- c; members := v :: !members; go v)) (Graph.prev gr x)
+        in
+        go start;
+        (c, !members)
       in
+      let mem v (c, _) = reach_mark.(v) = c in
+      let iter f (_, members) = List.iter f members in
       let innerLoop u =
         let adder' m u v =
-          if TreeSet.mem v m then ()
+          if mem v m then ()
           else let (a, b, c) = valu.(v) in
           	valu.(v) <- (a, DescRelSet.add u b, c);
         in
         let deleter m x =
-          TreeSet.iter (fun y -> if TreeSet.mem y m
+          TreeSet.iter (fun y -> if mem y m
                                 then () else (
                                 	Graph.delEdge gr x y;
                                 )) (Graph.next gr x)
@@ -187,30 +205,28 @@ let solve' (game: paritygame) =
             if not (lessRel w u) then ()
             else (
 				 if isEven u
-            then let m = buildReachSet w (fun x -> TreeSet.filter ((!=) u) (Graph.prev gr x))
-                                         (TreeSet.singleton_def w) in
+            then let m = buildReachSet w u in
             		(
             		 Graph.iter gr (fun v _ -> adder' m u v);
             		 deleter m u;
-            		 TreeSet.iter (deleter m) m)
-            else let m = buildReachSet u (fun x -> TreeSet.filter ((!=) w) (Graph.prev gr x))
-                                         (TreeSet.singleton_def u) in
+            		 iter (deleter m) m)
+            else let m = buildReachSet u w in
             		(
-            		 TreeSet.iter (fun v ->
+            		 iter (fun v ->
             		               let (a, b, c) = valu.(v) in
             		               	valu.(v) <- (a, DescRelSet.add u b, c);
 
             		               	) m;
-            		 TreeSet.iter (fun x -> if x = u then () else deleter m x) m)
+            		 iter (fun x -> if x = u then () else deleter m x) m)
         )
       in
     	Graph.iter gr (fun x _ ->  valu.(x) <- (w, DescRelSet.empty, 0));
     	Graph.iterDesc gr innerLoop;
     	let distIter n i = let (p0, p1, _) = valu.(n) in valu.(n) <- (p0, p1, i) in
 		if isEven w
-		then GraphUtils.iterate_with_maximal_distance_single_loop (w, (fun n -> TreeSet.to_iterator (Graph.prev gr n)),
+		then GraphUtils.iterate_with_maximal_distance_single_loop2 (Pgdyngraph.node_occurrence ()) (w, (fun n -> TreeSet.to_iterator (Graph.prev gr n)),
 		                                                           (fun n -> TreeSet.to_iterator (Graph.next gr n))) distIter
-		else GraphUtils.iterate_with_minimal_distance (w, (fun n -> TreeSet.to_iterator (Graph.prev gr n))) distIter
+		else GraphUtils.iterate_with_minimal_distance2 (Pgdyngraph.node_occurrence ()) (w, (fun n -> TreeSet.to_iterator (Graph.prev gr n))) distIter
     in
 
 
@@ -261,7 +277,7 @@ let solve' (game: paritygame) =
 
     let valu = Array.make n (-1, DescRelSet.empty, 0) in
     let strategy = Array.make n (-1) in
-    let v0 = ref TreeSet.empty_def in
+    let v0 = ref (TreeSet.empty Int.compare) in
     let ggraph = Graph.make n in
 
 

@@ -8,6 +8,7 @@ open Tcslist;;
 open Tcsstrings;;
 open Tcsbasedata;;
 open Tcsgraph;;
+open Pgdyngraph;;
 open Tcsmaths;;
 open Arg;;
 open Tcsargs;;
@@ -57,19 +58,19 @@ let tuple_total_ordering cmp f (x, r) (y, s) =
 	let c = cmp x y in
 	if c = 0 then f r s else c
 
-let node_total_ordering_by_position _ i j =
-	compare i j
+let node_total_ordering_by_position _ (i : node) j =
+	Int.compare i j
 
 let node_total_ordering_by_priority_and_position game i j =
-	tuple_total_ordering compare compare (pg_get_priority game i, i) (pg_get_priority game j, j)
+	tuple_total_ordering Int.compare Int.compare (pg_get_priority game i, i) (pg_get_priority game j, j)
 
 let relevance_total_ordering game node_total_ordering i j =
-	tuple_total_ordering compare (node_total_ordering game) (pg_get_priority game i, i) (pg_get_priority game j, j)
+	tuple_total_ordering Int.compare (node_total_ordering game) (pg_get_priority game i, i) (pg_get_priority game j, j)
 
 let reward_total_ordering game node_total_ordering i j =
 	let ri = reward plr_Even (pg_get_priority game i) in
 	let rj = reward plr_Even (pg_get_priority game j) in
-	let c = compare ri rj in
+	let c = Int.compare ri rj in
 	if c != 0 then c
 	else node_total_ordering game (if ri mod 2 = 0 then i else j) (if ri mod 2 = 0 then j else i)
 
@@ -167,7 +168,7 @@ let evaluate_strategy game node_total_ordering strat =
 			DynamicGraph.iter_by (fun u ->
 				if rel_ord u v > 0 then (
 					if pg_get_priority game u mod 2 = 0 then (
-						let m = GraphUtils.build_reachability_set (v, (fun x -> TreeSet.to_iterator (TreeSet.filter ((!=) u) (DynamicGraph.get_node_pred x graph')))) in
+						let m = GraphUtils.build_reachability_set2 Int.compare (v, (fun x -> TreeSet.to_iterator (TreeSet.filter ((!=) u) (DynamicGraph.get_node_pred x graph')))) in
 						DynamicGraph.iter (fun q _ ->
 							if not (TreeSet.mem q m)
 							then let (a, b, c) = valu.(q) in
@@ -177,7 +178,7 @@ let evaluate_strategy game node_total_ordering strat =
 						TreeSet.iter (fun q -> del_other_edges q m) m
 					)
 					else (
-						let m = GraphUtils.build_reachability_set (u, (fun x -> TreeSet.to_iterator (TreeSet.filter ((!=) v) (DynamicGraph.get_node_pred x graph')))) in
+						let m = GraphUtils.build_reachability_set2 Int.compare (u, (fun x -> TreeSet.to_iterator (TreeSet.filter ((!=) v) (DynamicGraph.get_node_pred x graph')))) in
 						TreeSet.iter (fun q ->
 							let (a, b, c) = valu.(q) in
 							valu.(q) <- (a, TreeSet.add u b, c)
@@ -190,9 +191,9 @@ let evaluate_strategy game node_total_ordering strat =
 			) des_rel graph';
 			let f n i = let (p0, p1, _) = valu.(n) in valu.(n) <- (p0, p1, i) in
 			if pg_get_priority game v mod 2 = 0
-            then GraphUtils.iterate_with_maximal_distance_single_loop (v, (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_pred x graph')),
+            then GraphUtils.iterate_with_maximal_distance_single_loop2 (Pgdyngraph.node_occurrence ()) (v, (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_pred x graph')),
                                                                        (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_succ x graph'))) f
-            else GraphUtils.iterate_with_minimal_distance (v, (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_pred x graph'))) f;
+            else GraphUtils.iterate_with_minimal_distance2 (Pgdyngraph.node_occurrence ()) (v, (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_pred x graph'))) f;
 			DynamicGraph.iter (fun u _ -> DynamicGraph.del_node u graph) graph'
 		)
 	) asc_rew graph;
