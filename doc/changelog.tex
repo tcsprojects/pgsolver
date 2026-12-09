@@ -15,6 +15,8 @@ Changes incorporated into version 5.0:
      larger games, e.g.\ ladder games with $10^4$ nodes, and return the same solutions as before.
 \item[$\ast \ast$] The recursive algorithm works in place and applies the universal optimisations only to the input game.
      Use the solver option \texttt{-el} for the old behaviour of optimising at every level of recursion.
+\item[$\ast \ast \ast$] The library is wrapped: its modules are submodules of \texttt{Pgsolver}, e.g.\
+     \texttt{Pgsolver.Paritygame}. Code using the library needs \texttt{open Pgsolver} or the \texttt{Pgsolver.} prefix.
 \item[$\ast \ast$] \texttt{dune install} and \texttt{opam install pgsolver} install the programs \texttt{pgsolver},
      \texttt{pgsolver-generator}, \texttt{pgsolver-stratimprgen} and further tools, see Sect.~\ref{sec:install}.
 \item[$\ast \ast \ast$] Library interface: \texttt{Paritygame.player} is a private type, generators raise

@@ -36,6 +36,12 @@ The programs are in \texttt{src/apps}: \texttt{pgsolver} contains the program \t
 \texttt{generators} the generator programs and \texttt{tools} the tools for the creation or
 manipulation of parity games.
 
+Since version 5.0 the library is \emph{wrapped}: all its modules are submodules of the module
+\texttt{Pgsolver}. Modules inside \texttt{src/lib} refer to each other directly, e.g.\
+\texttt{Paritygame.pg\_size}. Code outside the library, i.e.\ the programs in \texttt{src/apps}, the tests
+and your own programs using the dune library \texttt{pgsolver}, writes \texttt{Pgsolver.Paritygame.pg\_size}
+or starts with \texttt{open Pgsolver}.
+
 \section{Data Types and Functions for Manipulating Parity Games}
 
 The signature file

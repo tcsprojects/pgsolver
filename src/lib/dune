@@ -2,7 +2,7 @@
  (name pgsolver)
  (public_name pgsolver)
  (libraries str unix threads extlib tcs-lib ocaml-sat-solvers)
- (wrapped false)
+ (wrapped true)
  (flags (:standard -w -27))
 )
 (include_subdirs unqualified)

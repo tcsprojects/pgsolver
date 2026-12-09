@@ -137,11 +137,13 @@ but not installed.
 ## Using PGSolver as a library
 
 The dune library `pgsolver` contains the game data structure (module
-`Paritygame`), the parser, all solvers and all generators; its modules are not
-wrapped. A program that reads a game from standard input, solves it and prints
-the solution:
+`Paritygame`), the parser, all solvers and all generators, as submodules of
+the module `Pgsolver` (since 5.0; before, they were top-level modules, so code
+written for 4.x needs `open Pgsolver` or the `Pgsolver.` prefix). A program
+that reads a game from standard input, solves it and prints the solution:
 ```ocaml
 (* dune: (executable (name main) (libraries pgsolver)) *)
+open Pgsolver
 open Paritygame
 
 let () =

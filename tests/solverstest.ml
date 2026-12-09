@@ -1,3 +1,4 @@
+open Pgsolver
 (* Regression test for all global solvers.
 
    Every solver runs on the same seeded random games, with and without the

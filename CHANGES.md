@@ -30,6 +30,11 @@ Performance:
 
 Changes for users of the library:
 
+- **The library is wrapped**: its modules are now submodules of `Pgsolver`,
+  e.g. `Pgsolver.Paritygame` and `Pgsolver.Parsers` instead of `Paritygame`
+  and `Parsers`. Code that uses the library needs `open Pgsolver` at the top
+  of each file, or the `Pgsolver.` prefix. This avoids clashes of generic
+  module names such as `Info`, `Basics` or `Parsers` with other libraries.
 - `Paritygame.player` is `private int`.
 - New functions on games: `pg_succ_count`, `pg_pred_count`, `pg_iter_succ`,
   `pg_iter_pred`, `pg_fold_succ`, `pg_fold_pred`, `pg_exists_succ`,
