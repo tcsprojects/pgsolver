@@ -11,34 +11,36 @@ Implementing a new algorithm requires two steps only.
       winning regions and winning strategies for the two players. It must reside in a new
       module.
 \item Integrate this function into the main program such that the new solver can be used
-      by giving \pgsolver a certain command-line argument. Then adjust the
-      \texttt{SolverList} such that the new module is compiled with the rest of the tool.
+      by giving \pgsolver a certain command-line argument. This is done by registering it in
+      \texttt{src/lib/paritygame/solvers.ml}; dune compiles every module in \texttt{src/lib} with
+      the rest of the library.
 \end{enumerate}
 
 
 \section{Structure of the Source Code}
 
 In the following, all references to files are given relatively to the directory into which
-\pgsolver was unpacked during the installation process. There, the subdirectory \texttt{src}
+\pgsolver was unpacked during the installation process. There, the subdirectory \texttt{src/lib}
 is the important one for this step. It contains the source files of all the modules that
 make up the \pgsolver library. They are organised into the following subdirectories respectively.
 Note that, when we speak of \emph{modules} we often refer to files only that implicitly count as
 a module in OCaml.
 \begin{description}
 \item[\texttt{generators}] contains modules that make up the benchmark generators;
-\item[\texttt{tools}] contains tools for the creation or manipulation of parity games;
 \item[\texttt{paritygame}] contains modules that define parity games as a data structure and
      provide functionality for that, e.g.\ in the form of procedures that compute SCC decompositions
      etc.;
-\item[\texttt{pgsolver}] contains modules for the actual program \texttt{pgsolver};
 \item[\texttt{solvers}] contains the parity game solvers, each in a separate module.
 \end{description}
+The programs are in \texttt{src/apps}: \texttt{pgsolver} contains the program \texttt{pgsolver},
+\texttt{generators} the generator programs and \texttt{tools} the tools for the creation or
+manipulation of parity games.
 
 \section{Data Types and Functions for Manipulating Parity Games}
 
 The signature file
 \begin{verbatim}
-src/paritygame/paritygame.mli
+src/lib/paritygame/paritygame.mli
 \end{verbatim}
 contains the definition of parity games as an abstract data structure.
 A parity game is internally stored as an array of node definitions but this may or may not change in the future
@@ -285,7 +287,7 @@ better do it yourself.
 
 Find an expressive name for your algorithm that will be used to create a module and also later a command-line
 parameter for the \texttt{pgsolver} program. Say \emph{Deterministic Polynomial Time Solver} was a good name.
-Then create two files in the \texttt{src/solvers} subdirectory, for example called
+Then create two files in the \texttt{src/lib/solvers} subdirectory, for example called
 \begin{verbatim}
 detpoly.ml
 detpoly.mli
@@ -341,9 +343,9 @@ of \verb#my_solver# recursively in order to have the universal optimisations don
 \section{Integrating the New Solver}
 
 Continuing with the example of the previous section we assume that you have implemented a solver in the file
-\texttt{src/solvers/detpoly.ml}. In particular, this file contains a function \texttt{solve} of type
+\texttt{src/lib/solvers/detpoly.ml}. In particular, this file contains a function \texttt{solve} of type
 \texttt{Paritygame.paritygame -> Paritygame.solution * Paritygame.strategy} which is declared in
-\texttt{src/solvers/detpoly.mli}.
+\texttt{src/lib/solvers/detpoly.mli}.
 
 At last, you have to integrate your algorithm into the program so that it can be used through the
 \texttt{pgsolver} program when given a certain command-line option. This could not be an easier.
@@ -378,12 +380,12 @@ Also, add to your file \texttt{detpoly.mli} the following code:
 val register: unit -> unit
 \end{verbatim}
 
-Finally, add to file \texttt{src/paritygame/solvers.ml}:
+Finally, add to file \texttt{src/lib/paritygame/solvers.ml}:
 \begin{verbatim}
     Detpoly.register ();
 \end{verbatim}
 
-After compilation, called \texttt{bin/pgsolver --help} should result in output containing the following
+After \texttt{dune build}, calling \texttt{dune exec pgsolver -- --help} should result in output containing the following
 lines.
 \begin{verbatim}
 Options are
@@ -392,7 +394,7 @@ Options are
      solves globally, valid solvers are ... detpoly ...
   ...
 \end{verbatim}
-Finally, calling \texttt{bin/pgsolver -global detpoly} will solve a parity game using your algorithm.
+Finally, calling \texttt{dune exec pgsolver -- -global detpoly} will solve a parity game using your algorithm.
 
 
 
@@ -403,7 +405,7 @@ case there is a good chance that one of the modules already contains the functio
 and you do not have to re-implement it. In the following we describe some of the implemented functions
 that are most likely to be useful for solving parity games in general. All path names are relative to
 the subdirectory \texttt{src}, i.e.\ when we speak about module \texttt{Basics} in the \texttt{paritygame}
-directory for example then this can be found in the file \texttt{src/paritygame/basics.ml}.
+directory for example then this can be found in the file \texttt{src/lib/paritygame/basics.ml}.
 
 %\paragraph{Basics Module}
 \subsection{The {\ttfamily Basics} Module}
@@ -600,9 +602,9 @@ Examples of how to use the functor \verb#Build# for conveniently building parity
 The modules for benchmarks typically only provide a function that creates a parity game as a value of type \verb#paritygame#.
 They do not call the functions themselves, nor are they concerned with where the resulting parity games are being used.
 
-These functions are then used in two places: the most visible one is through the module \texttt{rungenerator} in the 
-\texttt{pgsolver} subdirectory. It calls the corresponding function and then prints the resulting game on standard output.
-This code is used to create the stand-alone binaries for benchmark creation in the \texttt{bin}-subdirectory.
+These functions are then used in two places: the most visible one is the program \texttt{pgsolver-generator}
+(\texttt{src/apps/generators/generator.ml}). It calls the corresponding function and then prints the resulting game on
+standard output.
 
 Printing games and parsing games is very costly, so it is not advisable to use this method to run serious benchmarks. It is
 also obviously wasteful to create a paritygame in the correct data type, print it and then parse it again into this data type.
@@ -624,7 +626,7 @@ To integrate your benchmarks fully, create a function \verb#my_generator# of typ
 \end{verbatim}
 that returns a parity game in accordance to a parameter array (for instance conveniently using the functor \verb#Build#).
 
-Also, register your generator in \texttt{src/paritygame/generators.ml} by including
+Also, register your generator in \texttt{src/lib/paritygame/generators.ml} by including
 code of the form
 \begin{verbatim}
    let _ = Generators.register_generator my_generator 

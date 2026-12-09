@@ -45,6 +45,15 @@ Changes for users of the library:
 
 Other changes:
 
+- `opam install pgsolver` and `dune install` install the programs
+  `pgsolver`, `pgsolver-generator`, `pgsolver-stratimprgen`,
+  `pgsolver-transformer`, `pgsolver-obfuscator`, `pgsolver-compressor`,
+  `pgsolver-combine` and `pgsolver-benchmark` (until 4.5 only the library was
+  installed). The manual uses these names.
+- `pgsolver-generator -x "<args>"` passes arguments that start with `-` to the
+  generator, e.g. `-gen elevatorvergm -x "-u 5"`.
+- `pgsolver -pg` without a solver prints the game instead of failing.
+- The README explains installation, usage, the game format and the tools.
 - `pgsolver` and `generator` have the option `--seed <n>` for reproducible
   runs.
 - A regression test suite: `dune test` runs every solver on random games

@@ -30,7 +30,7 @@ open CommandLine ;;
 
 
 let _ =
-  SimpleArgs.parsedef speclist (fun f -> input_file := f) (header ^ "Usage: obfuscator [infile]\n" ^
+  SimpleArgs.parsedef speclist (fun f -> input_file := f) (header ^ "Usage: pgsolver-obfuscator [infile]\n" ^
                                               "Obfuscates the parity game given in <infile>. If this argument is omitted it reads a game from STDIN.");
 
   let in_channel = if !input_file = "" then stdin else open_in !input_file in

@@ -7,8 +7,13 @@
 # 5th parameter = Latex template
 
 BASEDIR=$(dirname $0)/../..
+BUILD=$BASEDIR/_build/default/src/apps
 
-$BASEDIR/bin/$1 | $BASEDIR/bin/policyitervis -pi "$2" > $3_animation.mp
+# the generator call is "<generator> <arguments>", e.g. "stratimprgen -pg zadehexp 3"
+GEN=${1%% *}
+GENARGS=${1#"$GEN"}
+
+$BUILD/generators/$GEN.exe $GENARGS | $BUILD/tools/policyitervis.exe -pi "$2" > $3_animation.mp
 
 cp $4 $3_main.mp
 

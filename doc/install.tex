@@ -1,4 +1,4 @@
-\section{Installation Guide}
+\section{Installation Guide}\label{sec:install}
 
 \subsection{Obtaining the Relevant Parts}
 
@@ -42,8 +42,20 @@ To compile, type
 \begin{verbatim}
     ~/pgsolver> dune build
 \end{verbatim}
-The executables are then found in \texttt{\_build/default/src/apps/}, for
-instance \texttt{\_build/default/src/apps/pgsolver/pgsolver.exe}.
+To install the programs, type
+\begin{verbatim}
+    ~/pgsolver> dune install
+\end{verbatim}
+This installs \texttt{pgsolver} and the tools \texttt{pgsolver-generator},
+\texttt{pgsolver-stratimprgen}, \texttt{pgsolver-transformer},
+\texttt{pgsolver-obfuscator}, \texttt{pgsolver-compressor},
+\texttt{pgsolver-combine} and \texttt{pgsolver-benchmark} into the \texttt{bin}
+directory of the current opam switch; \texttt{opam install pgsolver} does the
+same for the released package. The examples in this manual call the programs by
+these names. Without installing, run them with \texttt{dune exec}, e.g.\
+\texttt{dune exec pgsolver -- --help}, or directly from
+\texttt{\_build/default/src/apps/}, e.g.\
+\texttt{\_build/default/src/apps/pgsolver/pgsolver.exe}.
 
 If you intend to contribute to the development of \pgsolver, run the
 regression test suite with

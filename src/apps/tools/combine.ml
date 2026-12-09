@@ -14,7 +14,7 @@ end ;;
 open CommandLine ;;
 
 let _ =
-  SimpleArgs.parsedef speclist (fun f -> input_files := f::!input_files) (header ^ "Usage: combine [infile] [infile] ... [infile]\n" ^
+  SimpleArgs.parsedef speclist (fun f -> input_files := f::!input_files) (header ^ "Usage: pgsolver-combine [infile] [infile] ... [infile]\n" ^
                                               "Combines all specified parity games into one game.");
 
 

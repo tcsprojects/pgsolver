@@ -35,7 +35,7 @@ struct
 
   let header = Info.get_title "Strategy Improvement Generator Tool"
   
-  let usage = "Usage: stratimprgen [-pg | -mdp | -lp | -duallp] <generator> \"<args>\"\n"
+  let usage = "Usage: pgsolver-stratimprgen [-pg | -mdp | -lp | -duallp] <generator> \"<args>\"\n"
 end ;;
 
 

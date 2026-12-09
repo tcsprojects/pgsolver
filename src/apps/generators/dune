@@ -1,5 +1,6 @@
 (executables
  (names generator stratimprgen)
+ (public_names pgsolver-generator pgsolver-stratimprgen)
  (modules generator stratimprgen)
  (libraries pgsolver)
  (flags (:standard -w -27))

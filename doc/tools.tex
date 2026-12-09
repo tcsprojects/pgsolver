@@ -12,7 +12,7 @@ nodes and successors are given.
 Take the ladder game of index 4, as introduced in Sect.~\ref{sec:laddergame}
 below. In \pgsolver's specification format it looks like this.
 \begin{verbatim}
-    ~/pgsolver> bin/laddergame 4
+    ~/pgsolver> pgsolver-generator -gen laddergame 4
     parity 8;
     0 0 0 1,2;
     1 1 1 2,3;
@@ -36,7 +36,7 @@ Obfuscator employs a random generator to destroy the order of the successors and
 the order in which the nodes are given. A typical obfuscation of the ladder game of
 index 4 would be the following.
 \begin{verbatim}
-    ~/pgsolver> bin/laddergame 4 | bin/obfuscator
+    ~/pgsolver> pgsolver-generator -gen laddergame 4 | pgsolver-obfuscator
     parity 8;
     0 1 1 6,1;
     1 1 1 7,5;
@@ -87,7 +87,7 @@ It is possible to push priorities along edges overriding smaller priorities. It 
 to reassign priorities just keeping parities and the order inbetween them. This leads to the
 following game:
 \begin{verbatim}
-    ~/pgsolver> cat test.gm | bin/compressor -pr -pp
+    ~/pgsolver> cat test.gm | pgsolver-compressor -pr -pp
     parity 11;
     0 0 0 5;
     2 0 0 7;
@@ -102,7 +102,7 @@ following game:
 \end{verbatim}
 It is also possible to compress the original game's identifier space eliminating unused node indetifiers.
 \begin{verbatim}
-    ~/pgsolver> bin/jurdzinskigame 1 2 | bin/compressor --nodes
+    ~/pgsolver> pgsolver-generator -gen jurdzinskigame 1 2 | pgsolver-compressor --nodes
     parity 10;
     0 1 0 3;
     1 1 0 5;
@@ -173,7 +173,7 @@ Neither additional edges between the games are added nor other modifications are
 \begin{example}
 We just create two small random games and combine them to see what happens.
 \begin{verbatim}
-    ~/pgsolver> bin/randomgame 5 5 2 3 | tee game1.gm
+    ~/pgsolver> pgsolver-generator -gen randomgame 5 5 2 3 | tee game1.gm
     parity 5;
     0 1 1 3,4 "0";
     1 4 0 1,4 "1";
@@ -181,7 +181,7 @@ We just create two small random games and combine them to see what happens.
     3 1 0 0,2,4 "3";
     4 0 1 0,1,3 "4";
 
-    ~/pgsolver> bin/randomgame 5 5 2 3 | tee game2.gm
+    ~/pgsolver> pgsolver-generator -gen randomgame 5 5 2 3 | tee game2.gm
     parity 5;
     0 4 0 2,3 "0";
     1 5 0 0,4 "1";
@@ -191,7 +191,7 @@ We just create two small random games and combine them to see what happens.
 \end{verbatim}
 A combination of both games can be achieved as follows:
 \begin{verbatim}
-    ~/pgsolver> bin/combine game1.gm game2.gm
+    ~/pgsolver> pgsolver-combine game1.gm game2.gm
     parity 10;
     0 1 1 3,4 "0";
     1 4 0 1,4 "1";
@@ -225,7 +225,7 @@ be easily back-transformed.
 Again, take the ladder game of index 3, as introduced in Sect.~\ref{sec:laddergame} below.
 In \pgsolver's specification format it looks like this.
 \begin{verbatim}
-    ~/pgsolver> bin/laddergame 3
+    ~/pgsolver> pgsolver-generator -gen laddergame 3
     parity 6;
     0 0 0 1,2;
     1 1 1 2,3;
@@ -237,7 +237,7 @@ In \pgsolver's specification format it looks like this.
 The game is obviously total but not choice-alternating as node $0$ is directly connected to node $2$
 with both of them belonging to player $0$. A choice-alternation version of this game can obtained as follows:
 \begin{verbatim}
-    ~/pgsolver> bin/laddergame 3 | bin/transformer --alternating
+    ~/pgsolver> pgsolver-generator -gen laddergame 3 | pgsolver-transformer --alternating
     parity 12;
     0 0 0 1,6;
     1 1 1 2,7;
@@ -319,7 +319,7 @@ The following example shows how to benchmark the recursive and the strategy impr
 random game with 1000 nodes. To smooth multitasking interference factors, each test case is carried out 
 3 times.
 \begin{verbatim}
-    ~/pgsolver> bin/randomgame 1000 1000 2 4 | bin/benchmark -re '' -si '' -t 3
+    ~/pgsolver> pgsolver-generator -gen randomgame 1000 1000 2 4 | pgsolver-benchmark -re '' -si '' -t 3
     Benchmarking stratimprove...
     Game # 0, Iteration #1...0.02 sec
     Game # 0, Iteration #2...0.02 sec

@@ -5,11 +5,11 @@
 A successful compilation produces an executable binary called \texttt{pgsolver} which
 resides in the subdirectory \texttt{bin}. Type
 \begin{verbatim}
-    ~/pgsolver> bin/pgsolver --help
+    ~/pgsolver> pgsolver --help
 \end{verbatim}
 or
 \begin{verbatim}
-    ~/pgsolver> bin/pgsolver -help
+    ~/pgsolver> pgsolver -help
 \end{verbatim}
 for a list of command-line options and a description of the command-line parameters that the
 program expects.
@@ -19,7 +19,7 @@ given in a file or through \texttt{stdin}. The latter case is the default, and t
 former one only needs to give the name of the file including the specification as a command-line
 argument.
 \begin{verbatim}
-    ~/pgsolver> bin/pgsolver tests/test1.gm
+    ~/pgsolver> pgsolver game.gm
 \end{verbatim}
 
 \subsection{Command-Line Parameters}
@@ -211,7 +211,7 @@ one algorithm that should be used for solving. The currently understood command-
 
 An invocation of
 \begin{verbatim}
-    ~/pgsolver> bin/randomgame 10 10 2 4 | bin/pgsolver -global recursive
+    ~/pgsolver> pgsolver-generator -gen randomgame 10 10 2 4 | pgsolver -global recursive
 \end{verbatim}
 will typically create output on \texttt{stdout} like this:
 \begin{verbatim}

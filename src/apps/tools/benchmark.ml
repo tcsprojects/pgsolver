@@ -101,7 +101,7 @@ let message v f =
 
 
 let _ =
-  SimpleArgs.parsedef speclist (fun f -> input_files := f::!input_files) (header ^ "Usage: benchmark [options] [infile] [infile] ... [infile]\n" ^
+  SimpleArgs.parsedef speclist (fun f -> input_files := f::!input_files) (header ^ "Usage: pgsolver-benchmark [options] [infile] [infile] ... [infile]\n" ^
                                               "Benchmarks all specified solvers with all parity games given in the <infile> parameters. If these arguments are omitted it reads a single game from STDIN.\n\nOptions are");
 
   (Univsolve.universal_solve_global_options := fun gen_stat verb -> {

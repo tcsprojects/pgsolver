@@ -23,7 +23,10 @@ struct
                       "<level>\n     sets the verbosity level, valid arguments are 0 (quiet), 1 (default), 2 (verbose) and 3 (very verbose)");
                     (["--generator"; "-gen"], 
                       String (fun s -> let (gen, ident) = find_generator s in generator := YesGenerator (ident, gen)),
-                     "<generator> use generator, valid ones are" ^ genlist) ]
+                     "<generator> use generator, valid ones are" ^ genlist);
+                    (["--args"; "-x"],
+                      String (fun s -> List.iter (fun a -> if a <> "" then genargs := a :: !genargs) (String.split_on_char ' ' s)),
+                     "\"<args>\"\n     arguments for the generator, also those that start with '-', e.g. -gen elevatorvergm -x \"-u 5\"") ]
 
   let header = Info.get_title "Parity Game Generator"
 end ;;
@@ -32,7 +35,7 @@ open CommandLine ;;
 
 let _ =
   SimpleArgs.parsedef speclist (fun a -> genargs := a :: !genargs) (header ^ "Usage:
-    generator --generator <generator family> <args>\n" ^
+    pgsolver-generator --generator <generator family> <args>\n" ^
                                               "Generates parity games to STDOUT.\n");
   (match !seed with Some i -> Random.init i | None -> Random.self_init ());
   let genargs = List.rev !genargs in

@@ -1,5 +1,6 @@
 (executables
  (names auso benchmark benchstratimpr combine complexdecomp compressor fullimprarena imprarena infotool itersat obfuscator policyitervis transformer winningstrats)
+ (public_names - pgsolver-benchmark - pgsolver-combine - pgsolver-compressor - - - - pgsolver-obfuscator - pgsolver-transformer -)
  (modules auso benchmark benchstratimpr combine complexdecomp compressor fullimprarena imprarena infotool itersat obfuscator policyitervis transformer winningstrats)
  (libraries pgsolver)
  (flags (:standard -w -27))

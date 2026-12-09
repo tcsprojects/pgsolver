@@ -1,2 +1,13 @@
 _build
 bench-games
+.DS_Store
+scripts/policyitervis/metapostgraphs/
+doc/main.aux
+doc/main.bbl
+doc/main.blg
+doc/main.log
+doc/main.out
+doc/main.pdf
+doc/main.synctex.gz
+doc/main.thm
+doc/main.toc

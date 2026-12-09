@@ -1,5 +1,6 @@
 (executables
  (names pgsolver)
+ (public_names pgsolver)
  (modules pgsolver)
  (libraries pgsolver)
  (flags (:standard -w -27))

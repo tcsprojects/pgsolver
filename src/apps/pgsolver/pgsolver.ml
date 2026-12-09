@@ -289,7 +289,10 @@ let _ =
 
 	  if !make_dotty_graph then Paritygame.to_dotty_file game solution strategy !dotty_file;
 
-	  if !format_game then Paritygame.print_game (Paritygame.subgame_by_strat game strategy);
+	  if !format_game then
+	    (* without a solver there is no strategy: print the game unchanged *)
+	    Paritygame.print_game (if Array.length strategy = Paritygame.pg_size game
+	                           then Paritygame.subgame_by_strat game strategy else game);
 
 	  if !solonly then Paritygame.print_solution_strategy_parsable solution strategy;
 
