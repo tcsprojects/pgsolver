@@ -168,6 +168,10 @@ let strategy_info game strategy =
 		mug = Bits.least_zero g;
 	};;
 
+(* bit k of the counter in [info]; bits above the highest one are 0, as in
+   strategy_info *)
+let bit info k = if k >= info.len then 0 else info.b.(k)
+
 	
 	
 type val_info = {
@@ -201,7 +205,7 @@ let valuation_info game strategy compare =
 	for i = n - 2 downto 0 do
 			s.(i) <- if info.sx.(1).(i) = 0
 							 then b.(0)
-							 else if info.b.(i+1) = 1
+							 else if (bit info (i+1)) = 1
 							 then TreeSet.add (find "z" i) b.(i+1)
 							 else if info.mu > 0
 							 then TreeSet.add (find "z" i) rr.(i+1)
@@ -215,9 +219,9 @@ let valuation_info game strategy compare =
 	let sg = Array.init n (fun i -> sss.(info.g.(i)).(i)) in
 	let fv = Array.init 2 (fun k -> Array.init n (fun i ->
 		if k = 1 && i = n - 1 then y
-		else if info.ex.(k).(i) = 1 || (info.g.(i) = k && info.s.(i) = 1 && i < n-1 && info.b.(i+1) != info.g.(i)) then sss.(k).(i)
+		else if info.ex.(k).(i) = 1 || (info.g.(i) = k && info.s.(i) = 1 && i < n-1 && (bit info (i+1)) != info.g.(i)) then sss.(k).(i)
     else if info.eeg.(k).(i) = 1 && info.b.(0) = 0 && info.mu = 0 && info.e.(0) = 0 then TreeSet.add (find "d" 0) sg.(0)
-    else b.(if ((info.eeg.(k).(i) = 0 || info.mu > 0) && info.b.(0) = 0) || ((info.eeb.(k).(i) = 0 || info.mu = 0) && info.b.(0) = 1) then 0 else if info.mu > 1 then info.b.(1) else 1 - info.b.(1) * sgn info.mu)
+    else b.(if ((info.eeg.(k).(i) = 0 || info.mu > 0) && info.b.(0) = 0) || ((info.eeb.(k).(i) = 0 || info.mu = 0) && info.b.(0) = 1) then 0 else if info.mu > 1 then (bit info (1)) else 1 - (bit info (1)) * sgn info.mu)
 	)) in
   let x = Array.init n (fun i -> TreeSet.add (find "d" i) (fv.(info.g.(i)).(i))) in
 	{
@@ -258,7 +262,7 @@ let mdpvaluation_info game strategy compare =
 	);
 		let mrr = Array.map (fun s -> TreeMap.by_set s (fun _ -> 1.0)) valinfo.rr in
 		let mgg = Array.init info.len (fun i -> mrr.(i)) in
-		for j = (if info.b.(1) = 1 then 0 else info.mu - 1) downto 0 do
+		for j = (if (bit info (1)) = 1 then 0 else info.mu - 1) downto 0 do
 				if (info.e.(j) = 0)
 				then mgg.(j) <- TreeMap.add (find "d" j) 1.0 mbv.(1)
 				else mgg.(j) <- TreeMap.add (find "d" j) 1.0 (TreeMap.add (find (if j = info.mu-1 then "c" else "z") j) 1.0 mgg.(j+1));
@@ -429,15 +433,15 @@ let test_assumptions game strategy valu =
 		for i = 0 to info.len - 1 do
 		  assert_iff "mu assumption" "mu > 0" "info.b.(0)" (info.mu > 0) (info.b.(0) = 1);
 			assert_ifthen "(As1)" "i >= mu && sigma(b_i)" "sigma(s_i)" (i >= info.mu && info.b.(i) = 1) (info.s.(i) = 1); 
-		  assert_ifthen "(As2)" "i < mu && ((sigma(b_2) && i > 1) || sigma(d_i) || !sigma(b_1))" "sigma(s_i)" (i < info.mu && ((info.b.(1) = 1 && i > 0) || info.e.(i) = 1 || info.b.(0) = 0)) (info.s.(i) = 1);
-			if i < info.len - 1 then assert_ifthen "(Ab)" "i < mu - 1 && !sigma(b_i)" "!sigma(b_i+1)" (i < info.mu - 1 && info.b.(i) = 0) (info.b.(i+1) = 0);
-			if info.mu != 0 then assert_ifthen "(Ab2)" "mu != 1 && !sigma(b_mu-1)" "sigma(b_mu)" (info.mu != 0 && info.b.(info.mu - 1) = 0) (info.b.(info.mu) = 1);
-		  if i < info.len - 2 then assert_ifthen "(Ab3)" "sigma(s_i,1) && !sigma(b_i+1)" "sigma(b_i+2) != sigma(g_i+1)" (info.sx.(1).(i) = 1 && info.b.(i+1) = 0) (info.b.(i+2) != info.g.(i+1));
+		  assert_ifthen "(As2)" "i < mu && ((sigma(b_2) && i > 1) || sigma(d_i) || !sigma(b_1))" "sigma(s_i)" (i < info.mu && (((bit info (1)) = 1 && i > 0) || info.e.(i) = 1 || info.b.(0) = 0)) (info.s.(i) = 1);
+			if i < info.len - 1 then assert_ifthen "(Ab)" "i < mu - 1 && !sigma(b_i)" "!sigma(b_i+1)" (i < info.mu - 1 && info.b.(i) = 0) ((bit info (i+1)) = 0);
+			if info.mu != 0 then assert_ifthen "(Ab2)" "mu != 1 && !sigma(b_mu-1)" "sigma(b_mu)" (info.mu != 0 && (bit info (info.mu - 1)) = 0) ((bit info (info.mu)) = 1);
+		  if i < info.len - 2 then assert_ifthen "(Ab3)" "sigma(s_i,1) && !sigma(b_i+1)" "sigma(b_i+2) != sigma(g_i+1)" (info.sx.(1).(i) = 1 && (bit info (i+1)) = 0) ((bit info (i+2)) != info.g.(i+1));
 			if i < info.mu then assert_ifthen "(Ag)" "i < mu" "sigma(g_i) <==> i != mu - 1" (i < info.mu) ((info.g.(i) = 1) = (i != info.mu - 1));
-			assert_ifthen "(Ae)" "sigma(b_i) && (i > 1 || mu = 1 || (sigma(b_2) <==> mu > 2)" "sigma(d_i)" (info.b.(i) = 1 && (i > 0 || info.mu = 0 || ((info.b.(1) = 1) = (info.mu > 1)))) (info.e.(i) = 1);
-		  assert_ifthen "(Ae')" "sigma(b_2) && (2 <= i < mu)" "sigma(d_i)" (info.b.(1) = 1 && 1 <= i && i < info.mu) (info.e.(i) = 1);
+			assert_ifthen "(Ae)" "sigma(b_i) && (i > 1 || mu = 1 || (sigma(b_2) <==> mu > 2)" "sigma(d_i)" (info.b.(i) = 1 && (i > 0 || info.mu = 0 || (((bit info (1)) = 1) = (info.mu > 1)))) (info.e.(i) = 1);
+		  assert_ifthen "(Ae')" "sigma(b_2) && (2 <= i < mu)" "sigma(d_i)" ((bit info (1)) = 1 && 1 <= i && i < info.mu) (info.e.(i) = 1);
 			assert_ifthen "(Aeb1)" "mu = 1 && !sigma(b_1) && i < nub <= mus,mug" "!sigma(eb_i)" (info.mu = 0 && info.b.(0) = 0 && i < info.least_one && info.least_one <= info.mus && info.least_one <= info.mug) (info.eb.(i) = 0);
-			assert_ifthen "(Aeb2)" "mu = 1 && !sigma(b_1) && i < mug <= mus,nub && (PG ==> !sigma(b_mug+1))" "!sigma(eb_i)" (info.mu = 0 && info.b.(0) = 0 && i < info.mug && info.mug <= info.least_one && info.mug <= info.mus && (mdplike || info.b.(info.mug + 1) = 0)) (info.eb.(i) = 0);
+			assert_ifthen "(Aeb2)" "mu = 1 && !sigma(b_1) && i < mug <= mus,nub && (PG ==> !sigma(b_mug+1))" "!sigma(eb_i)" (info.mu = 0 && info.b.(0) = 0 && i < info.mug && info.mug <= info.least_one && info.mug <= info.mus && (mdplike || (bit info (info.mug + 1)) = 0)) (info.eb.(i) = 0);
 			assert_ifthen "(Aeb3)" "mu = 1 && !sigma(b_1) && i < mus <= mus,nub && MDP" "!sigma(eb_i)" (info.mu = 0 && info.b.(0) = 0 && i < info.mus && info.mus <= info.least_one && info.mus <= info.mug && mdplike) (info.eb.(i) = 0);
 			assert_ifthen "(Age1)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu = 1" "!sigma(s_i,j)" (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu = 0) (info.sx.(0).(i) = 0);
 			if i < info.len - 2 then assert_ifthen "(Age1)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu = 1" "!sigma(s_i,j)" (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu = 0) (info.sx.(1).(i) = 0);
@@ -445,34 +449,34 @@ let test_assumptions game strategy valu =
 			if i < info.len - 2 then assert_ifthen "(Age2)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu = 1" "sigma(d_1)" (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu = 0) (info.e.(0) = 1);
 			assert_ifthen "(Age3)" "sigma(eg_i,j) && !sigma(eb_i,j) &&" "sigma(s_1)" (info.e0g.(i) = 1 && info.e0b.(i) = 0 && not mdplike) (info.s.(0) = 1);
 			if i < info.len - 2 then assert_ifthen "(Age3)" "sigma(eg_i,j) && !sigma(eb_i,j) && PG" "sigma(s_1)" (info.e1g.(i) = 1 && info.e1b.(i) = 0 && not mdplike) (info.s.(0) = 1);
-			assert_ifthen "(Age4)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu = 1" "sigma(g_1) = sigma(b_2)" (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu = 0) (info.g.(0) = info.b.(1));
-			if i < info.len - 2 then assert_ifthen "(Age4)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu = 1" "sigma(g_1) = sigma(b_2)" (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu = 0) (info.g.(0) = info.b.(1));
-			if i < info.len - 1 then assert_ifthen "(Age5)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu != 1 && sigma(s_i,j)" "sigma(b_i+1) = j" (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu != 0 && info.sx.(0).(i) = 1) (info.b.(i+1) = 0);
-			if i < info.len - 1 then assert_ifthen "(Age5)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu != 1 && sigma(s_i,j)" "sigma(b_i+1) = j" (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu != 0 && info.sx.(1).(i) = 1) (info.b.(i+1) = 1);
-		  if i < info.len - 1 then assert_ifthen "(Aeg1)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1)" "sigma(b_i+1) != j" (info.e0b.(i) = 1 && info.e0g.(i) = 0 && info.b.(0) = 1) (info.b.(i+1) = 1);
-		  if i < info.len - 1 then assert_ifthen "(Aeg1)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1)" "sigma(b_i+1) != j" (info.e1b.(i) = 1 && info.e1g.(i) = 0 && info.b.(0) = 1) (info.b.(i+1) = 0);
+			assert_ifthen "(Age4)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu = 1" "sigma(g_1) = sigma(b_2)" (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu = 0) (info.g.(0) = (bit info (1)));
+			if i < info.len - 2 then assert_ifthen "(Age4)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu = 1" "sigma(g_1) = sigma(b_2)" (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu = 0) (info.g.(0) = (bit info (1)));
+			if i < info.len - 1 then assert_ifthen "(Age5)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu != 1 && sigma(s_i,j)" "sigma(b_i+1) = j" (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu != 0 && info.sx.(0).(i) = 1) ((bit info (i+1)) = 0);
+			if i < info.len - 1 then assert_ifthen "(Age5)" "sigma(eg_i,j) && !sigma(eb_i,j) && info.mu != 1 && sigma(s_i,j)" "sigma(b_i+1) = j" (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu != 0 && info.sx.(1).(i) = 1) ((bit info (i+1)) = 1);
+		  if i < info.len - 1 then assert_ifthen "(Aeg1)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1)" "sigma(b_i+1) != j" (info.e0b.(i) = 1 && info.e0g.(i) = 0 && info.b.(0) = 1) ((bit info (i+1)) = 1);
+		  if i < info.len - 1 then assert_ifthen "(Aeg1)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1)" "sigma(b_i+1) != j" (info.e1b.(i) = 1 && info.e1g.(i) = 0 && info.b.(0) = 1) ((bit info (i+1)) = 0);
 		  assert_ifthen "(Aeg2)" "sigma(eb_i,0) && !sigma(eg_i,0) && sigma(b_1) && sigma(s_i,0)" "mu = i+1" (info.e0b.(i) = 1 && info.e0g.(i) = 0 && info.b.(0) = 1 && info.sx.(0).(i) = 1) (info.mu = i + 1);
-		  assert_ifthen "(Aeg3)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1) && sigma(s_i,j) && i > 1" "!sigma(b_2)" (info.e0b.(i) = 1 && info.e0g.(i) = 0 && info.b.(0) = 1 && info.sx.(0).(i) = 1 && i > 0) (info.b.(1) = 0);
-		  assert_ifthen "(Aeg3)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1) && sigma(s_i,j) && i > 1" "!sigma(b_2)" (info.e1b.(i) = 1 && info.e1g.(i) = 0 && info.b.(0) = 1 && info.sx.(1).(i) = 1 && i > 0) (info.b.(1) = 0);
+		  assert_ifthen "(Aeg3)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1) && sigma(s_i,j) && i > 1" "!sigma(b_2)" (info.e0b.(i) = 1 && info.e0g.(i) = 0 && info.b.(0) = 1 && info.sx.(0).(i) = 1 && i > 0) ((bit info (1)) = 0);
+		  assert_ifthen "(Aeg3)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1) && sigma(s_i,j) && i > 1" "!sigma(b_2)" (info.e1b.(i) = 1 && info.e1g.(i) = 0 && info.b.(0) = 1 && info.sx.(1).(i) = 1 && i > 0) ((bit info (1)) = 0);
 		  assert_ifthen "(Aeg4)" "sigma(eb_i,1) && !sigma(eg_i,1) && sigma(b_1) && sigma(s_i,1)" "mu > i+1" (info.e1b.(i) = 1 && info.e1g.(i) = 0 && info.b.(0) = 1 && info.sx.(1).(i) = 1) (info.mu > i + 1);
-		  assert_ifthen "(Aeg5)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1)" "sigma(b_mu)" (info.e0b.(i) = 1 && info.e0g.(i) = 0 && info.b.(0) = 1) (info.b.(info.mu) = 1);
-		  assert_ifthen "(Aeg5)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1)" "sigma(b_mu)" (info.e1b.(i) = 1 && info.e1g.(i) = 0 && info.b.(0) = 1) (info.b.(info.mu) = 1);
-		  assert_ifthen "(Aeg6)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1) && mu > 2" "!sigma(b_2)" (info.e0b.(i) = 1 && info.e0g.(i) = 0 && info.b.(0) = 1 && info.mu > 1) (info.b.(1) = 0);
-		  assert_ifthen "(Aeg6)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1) && mu > 2" "!sigma(b_2)" (info.e1b.(i) = 1 && info.e1g.(i) = 0 && info.b.(0) = 1 && info.mu > 1) (info.b.(1) = 0);
-(*		  assert_ifthen "(Aeg7)" "sigma(b_i+1) != j && sigma(s_i,j) && !sigma(d_i,j)" "sigma(eb_i,j) && !sigma(eg_i,j)" (i < info.len - 1 && info.b.(i+1) = 1 && info.sx.(0).(i) = 1 && info.ex.(0).(i) = 0) (info.e0b.(i) = 1 && info.e0g.(i) = 0);
-		  assert_ifthen "(Aeg7)" "sigma(b_i+1) != j && sigma(s_i,j) && !sigma(d_i,j)" "sigma(eb_i,j) && !sigma(eg_i,j)" (i < info.len - 1 && info.b.(i+1) = 0 && info.sx.(1).(i) = 1 && info.ex.(1).(i) = 0) (info.e1b.(i) = 1 && info.e1g.(i) = 0);*)
-		  if i < info.len - 1 then assert_ifthen "(Abg1)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(s_i,j)" "sigma(b_i+1)=j" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.sx.(0).(i) = 1) (info.b.(i+1) = 0);
-		  if i < info.len - 1 then assert_ifthen "(Abg1)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(s_i,j)" "sigma(b_i+1)=j" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.sx.(1).(i) = 1) (info.b.(i+1) = 1);
-		  assert_ifthen "(Abg2)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "sigma(s_1)" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.g.(0) = info.b.(1)) (info.s.(0) = 1);
-		  assert_ifthen "(Abg2)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "sigma(s_1)" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.g.(0) = info.b.(1)) (info.s.(0) = 1);
-		  assert_ifthen "(Abg3)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "sigma(d_1)" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.g.(0) = info.b.(1)) (info.e.(0) = 1);
-		  assert_ifthen "(Abg3)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "sigma(d_1)" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.g.(0) = info.b.(1)) (info.e.(0) = 1);
-		  assert_ifthen "(Abg4)" "sigma(eb_i,j) && sigma(eg_i,j) && !sigma(g_1) && sigma(b_2)" "mu <= 2" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.g.(0) = 0 && info.b.(1) = 1) (info.mu <= 1);
-		  assert_ifthen "(Abg4)" "sigma(eb_i,j) && sigma(eg_i,j) && !sigma(g_1) && sigma(b_2)" "mu <= 2" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.g.(0) = 0 && info.b.(1) = 1) (info.mu <= 1);
-		  assert_ifthen "(Abg5)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) && !sigma(b_2)" "mu != 2" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.g.(0) = 1 && info.b.(1) = 0) (info.mu != 1);
-		  assert_ifthen "(Abg5)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) && !sigma(b_2)" "mu != 2" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.g.(0) = 1 && info.b.(1) = 0) (info.mu != 1);
+		  assert_ifthen "(Aeg5)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1)" "sigma(b_mu)" (info.e0b.(i) = 1 && info.e0g.(i) = 0 && info.b.(0) = 1) ((bit info (info.mu)) = 1);
+		  assert_ifthen "(Aeg5)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1)" "sigma(b_mu)" (info.e1b.(i) = 1 && info.e1g.(i) = 0 && info.b.(0) = 1) ((bit info (info.mu)) = 1);
+		  assert_ifthen "(Aeg6)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1) && mu > 2" "!sigma(b_2)" (info.e0b.(i) = 1 && info.e0g.(i) = 0 && info.b.(0) = 1 && info.mu > 1) ((bit info (1)) = 0);
+		  assert_ifthen "(Aeg6)" "sigma(eb_i,j) && !sigma(eg_i,j) && sigma(b_1) && mu > 2" "!sigma(b_2)" (info.e1b.(i) = 1 && info.e1g.(i) = 0 && info.b.(0) = 1 && info.mu > 1) ((bit info (1)) = 0);
+(*		  assert_ifthen "(Aeg7)" "sigma(b_i+1) != j && sigma(s_i,j) && !sigma(d_i,j)" "sigma(eb_i,j) && !sigma(eg_i,j)" (i < info.len - 1 && (bit info (i+1)) = 1 && info.sx.(0).(i) = 1 && info.ex.(0).(i) = 0) (info.e0b.(i) = 1 && info.e0g.(i) = 0);
+		  assert_ifthen "(Aeg7)" "sigma(b_i+1) != j && sigma(s_i,j) && !sigma(d_i,j)" "sigma(eb_i,j) && !sigma(eg_i,j)" (i < info.len - 1 && (bit info (i+1)) = 0 && info.sx.(1).(i) = 1 && info.ex.(1).(i) = 0) (info.e1b.(i) = 1 && info.e1g.(i) = 0);*)
+		  if i < info.len - 1 then assert_ifthen "(Abg1)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(s_i,j)" "sigma(b_i+1)=j" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.sx.(0).(i) = 1) ((bit info (i+1)) = 0);
+		  if i < info.len - 1 then assert_ifthen "(Abg1)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(s_i,j)" "sigma(b_i+1)=j" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.sx.(1).(i) = 1) ((bit info (i+1)) = 1);
+		  assert_ifthen "(Abg2)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "sigma(s_1)" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.g.(0) = (bit info (1))) (info.s.(0) = 1);
+		  assert_ifthen "(Abg2)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "sigma(s_1)" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.g.(0) = (bit info (1))) (info.s.(0) = 1);
+		  assert_ifthen "(Abg3)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "sigma(d_1)" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.g.(0) = (bit info (1))) (info.e.(0) = 1);
+		  assert_ifthen "(Abg3)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "sigma(d_1)" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.g.(0) = (bit info (1))) (info.e.(0) = 1);
+		  assert_ifthen "(Abg4)" "sigma(eb_i,j) && sigma(eg_i,j) && !sigma(g_1) && sigma(b_2)" "mu <= 2" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.g.(0) = 0 && (bit info (1)) = 1) (info.mu <= 1);
+		  assert_ifthen "(Abg4)" "sigma(eb_i,j) && sigma(eg_i,j) && !sigma(g_1) && sigma(b_2)" "mu <= 2" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.g.(0) = 0 && (bit info (1)) = 1) (info.mu <= 1);
+		  assert_ifthen "(Abg5)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) && !sigma(b_2)" "mu != 2" (info.e0b.(i) = 1 && info.e0g.(i) = 1 && info.g.(0) = 1 && (bit info (1)) = 0) (info.mu != 1);
+		  assert_ifthen "(Abg5)" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) && !sigma(b_2)" "mu != 2" (info.e1b.(i) = 1 && info.e1g.(i) = 1 && info.g.(0) = 1 && (bit info (1)) = 0) (info.mu != 1);
 
-		  assert_ifthen "test" "test" "test" (info.e.(i) = 0 && i < info.mu && i > 0) (info.b.(1) = 0);
+		  assert_ifthen "test" "test" "test" (info.e.(i) = 0 && i < info.mu && i > 0) ((bit info (1)) = 0);
 
 		  if (not mdplike) then (
 					assert_ifthen "1" "sigma(d_i,j)" "F_i,j->s_i,j" (info.ex.(0).(i) = 1) (counter.(0).(i) = 1);
@@ -481,20 +485,20 @@ let test_assumptions game strategy valu =
 					if i < info.len - 1 then assert_ifthen "2" "sigma(eg_i,j) && !sigma(eb_i,j) && mu = 1" "F_i,j->s_i,j" (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu = 0) (counter.(1).(i) = 1);
 					assert_ifthen "3" "sigma(eg_i,j) && !sigma(eb_i,j) && mu != 1" "F_i,j->g_1" (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu != 0) (counter.(0).(i) = 0 && counterx.(0).(i) = 0);
 					if i < info.len - 1 then assert_ifthen "3" "sigma(eg_i,j) && !sigma(eb_i,j) && mu != 1" "F_i,j->g_1" (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu != 0) (counter.(1).(i) = 0 && counterx.(1).(i) = 0);
-					if i < info.len - 1 then assert_ifthen "4" "sigma(eb_i,j) && !sigma(eg_i,j) && !sigma(b_1) && (!sigma(s_i,j) || sigma(b_i+1) = j)" "F_i,j->b_2" (info.e0g.(i) = 0 && info.e0b.(i) = 1 && info.b.(0) = 0 && (info.sx.(0).(i) = 0 || info.b.(i+1) = 0)) (counter.(0).(i) = 0 && counterx.(0).(i) = 1);
-					if i < info.len - 1 then assert_ifthen "4" "sigma(eb_i,j) && !sigma(eg_i,j) && !sigma(b_1) && (!sigma(s_i,j) || sigma(b_i+1) = j)" "F_i,j->b_2" (info.e1g.(i) = 0 && info.e1b.(i) = 1 && info.b.(0) = 0 && (info.sx.(1).(i) = 0 || info.b.(i+1) = 1)) (counter.(1).(i) = 0 && counterx.(1).(i) = 1);
-					if i < info.len - 1 then assert_ifthen "5" "sigma(eb_i,j) && !sigma(eg_i,j) && (sigma(b_1) || (sigma(s_i,j) && sigma(b_i+1) != j))" "F_i,j->s_i,j" (info.e0g.(i) = 0 && info.e0b.(i) = 1 && (info.b.(0) = 1 || (info.sx.(0).(i) = 1 && info.b.(i+1) != 0))) (counter.(0).(i) = 1);
-					if i < info.len - 1 then assert_ifthen "5" "sigma(eb_i,j) && !sigma(eg_i,j) && (sigma(b_1) || (sigma(s_i,j) && sigma(b_i+1) != j))" "F_i,j->s_i,j" (info.e1g.(i) = 0 && info.e1b.(i) = 1 && (info.b.(0) = 1 || (info.sx.(1).(i) = 1 && info.b.(i+1) != 1))) (counter.(1).(i) = 1);
-					assert_ifthen "6" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) != sigma(b_2)" "F_i,j->g_1" (info.e0g.(i) = 1 && info.e0b.(i) = 1 && info.g.(0) != info.b.(1)) (counter.(0).(i) = 0 && counterx.(0).(i) = 0);
-					if i < info.len - 1 then assert_ifthen "6" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) != sigma(b_2)" "F_i,j->g_1" (info.e1g.(i) = 1 && info.e1b.(i) = 1 && info.g.(0) != info.b.(1)) (counter.(1).(i) = 0 && counterx.(1).(i) = 0);
-					assert_ifthen "7" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "F_i,j->b_2" (info.e0g.(i) = 1 && info.e0b.(i) = 1 && info.g.(0) = info.b.(1)) (counter.(0).(i) = 0 && counterx.(0).(i) = 1);
-					if i < info.len - 1 then assert_ifthen "7" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "F_i,j->b_2" (info.e1g.(i) = 1 && info.e1b.(i) = 1 && info.g.(0) = info.b.(1)) (counter.(1).(i) = 0 && counterx.(1).(i) = 1);
+					if i < info.len - 1 then assert_ifthen "4" "sigma(eb_i,j) && !sigma(eg_i,j) && !sigma(b_1) && (!sigma(s_i,j) || sigma(b_i+1) = j)" "F_i,j->b_2" (info.e0g.(i) = 0 && info.e0b.(i) = 1 && info.b.(0) = 0 && (info.sx.(0).(i) = 0 || (bit info (i+1)) = 0)) (counter.(0).(i) = 0 && counterx.(0).(i) = 1);
+					if i < info.len - 1 then assert_ifthen "4" "sigma(eb_i,j) && !sigma(eg_i,j) && !sigma(b_1) && (!sigma(s_i,j) || sigma(b_i+1) = j)" "F_i,j->b_2" (info.e1g.(i) = 0 && info.e1b.(i) = 1 && info.b.(0) = 0 && (info.sx.(1).(i) = 0 || (bit info (i+1)) = 1)) (counter.(1).(i) = 0 && counterx.(1).(i) = 1);
+					if i < info.len - 1 then assert_ifthen "5" "sigma(eb_i,j) && !sigma(eg_i,j) && (sigma(b_1) || (sigma(s_i,j) && sigma(b_i+1) != j))" "F_i,j->s_i,j" (info.e0g.(i) = 0 && info.e0b.(i) = 1 && (info.b.(0) = 1 || (info.sx.(0).(i) = 1 && (bit info (i+1)) != 0))) (counter.(0).(i) = 1);
+					if i < info.len - 1 then assert_ifthen "5" "sigma(eb_i,j) && !sigma(eg_i,j) && (sigma(b_1) || (sigma(s_i,j) && sigma(b_i+1) != j))" "F_i,j->s_i,j" (info.e1g.(i) = 0 && info.e1b.(i) = 1 && (info.b.(0) = 1 || (info.sx.(1).(i) = 1 && (bit info (i+1)) != 1))) (counter.(1).(i) = 1);
+					assert_ifthen "6" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) != sigma(b_2)" "F_i,j->g_1" (info.e0g.(i) = 1 && info.e0b.(i) = 1 && info.g.(0) != (bit info (1))) (counter.(0).(i) = 0 && counterx.(0).(i) = 0);
+					if i < info.len - 1 then assert_ifthen "6" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) != sigma(b_2)" "F_i,j->g_1" (info.e1g.(i) = 1 && info.e1b.(i) = 1 && info.g.(0) != (bit info (1))) (counter.(1).(i) = 0 && counterx.(1).(i) = 0);
+					assert_ifthen "7" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "F_i,j->b_2" (info.e0g.(i) = 1 && info.e0b.(i) = 1 && info.g.(0) = (bit info (1))) (counter.(0).(i) = 0 && counterx.(0).(i) = 1);
+					if i < info.len - 1 then assert_ifthen "7" "sigma(eb_i,j) && sigma(eg_i,j) && sigma(g_1) = sigma(b_2)" "F_i,j->b_2" (info.e1g.(i) = 1 && info.e1b.(i) = 1 && info.g.(0) = (bit info (1))) (counter.(1).(i) = 0 && counterx.(1).(i) = 1);
 			);
 		
 		
 		if ((not mdplike) && info.s.(i) = 1 && info.e.(i) = 0) then (
 			let x = counter.(info.g.(i)).(i) = 1 in
-			let y = i < info.len - 1 && info.b.(i+1) != info.g.(i) in
+			let y = i < info.len - 1 && (bit info (i+1)) != info.g.(i) in
 			if x != y 
 			then failwith "yikes";
 		);
@@ -502,7 +506,7 @@ let test_assumptions game strategy valu =
 		
 		
 		(*
-		  let sxb = if i = info.len-1 then 0 else 1-info.b.(i+1) in
+		  let sxb = if i = info.len-1 then 0 else 1-(bit info (i+1)) in
 			let mui = if info.mu <= i + 1 then 1 else 0 in
 			let lei = if info.least_one > i + 1 then 1 else 0 in
 			
@@ -518,10 +522,10 @@ let test_assumptions game strategy valu =
 			
 			if (info.mu = 0 && i > 0 && info.b.(i) = 0 && info.s.(i) = 1 && info.e.(i) = 1) then failwith "arg";
 			
-			if (info.mu != 0 && info.b.(info.mu -1) = 0 && info.b.(info.mu) = 0) then print_string("noway\n");
+			if (info.mu != 0 && (bit info (info.mu -1)) = 0 && (bit info (info.mu)) = 0) then print_string("noway\n");
 			
-			if (info.e0g.(i) = 0 && info.e0b.(i) = 1 && info.b.(0) = 1 && i < info.len - 1 && info.b.(i+1) = 0) then print_string("S0\n");
-			if (info.e0g.(i) = 0 && info.e0b.(i) = 1 && info.b.(0) = 1 && info.sx.(0).(i) = 0 && (info.mu = 0 || info.b.(info.mu) = 0)) then print_string("S0\n");
+			if (info.e0g.(i) = 0 && info.e0b.(i) = 1 && info.b.(0) = 1 && i < info.len - 1 && (bit info (i+1)) = 0) then print_string("S0\n");
+			if (info.e0g.(i) = 0 && info.e0b.(i) = 1 && info.b.(0) = 1 && info.sx.(0).(i) = 0 && (info.mu = 0 || (bit info (info.mu)) = 0)) then print_string("S0\n");
 
 			if (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu = 0 && info.sx.(0).(i) = 1) then print_string("foobarina\n");
 			if (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu = 0 && info.sx.(1).(i) = 1) then print_string("foobarina\n");
@@ -529,16 +533,16 @@ let test_assumptions game strategy valu =
 			if (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu = 0 && info.e.(0) = 0) then print_string("foobarina\n");
 			if (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.s.(0) = 0) then print_string("foobarinaX\n");
 			if (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.s.(0) = 0) then print_string("foobarinaY\n");
-			if (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu = 0 && info.g.(0) != info.b.(1)) then print_string("foobarinaX\n");
-			if (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu = 0 && info.g.(0) != info.b.(1)) then print_string("foobarinaY\n");
+			if (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu = 0 && info.g.(0) != (bit info (1))) then print_string("foobarinaX\n");
+			if (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu = 0 && info.g.(0) != (bit info (1))) then print_string("foobarinaY\n");
 
 			if ( info.mu > 0 && 0= info.b.(0)) then print_string("foobarinaY\n");
 			
-			if (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu > 0 && i < info.len - 1 && info.b.(i+1) = 1 && info.sx.(0).(i) = 1) then print_string("foobarinaXX\n");
-			if (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu > 0 && i < info.len - 1 && info.b.(i+1) = 0 && info.sx.(1).(i) = 1) then print_string("foobarinaZZ\n");
+			if (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu > 0 && i < info.len - 1 && (bit info (i+1)) = 1 && info.sx.(0).(i) = 1) then print_string("foobarinaXX\n");
+			if (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu > 0 && i < info.len - 1 && (bit info (i+1)) = 0 && info.sx.(1).(i) = 1) then print_string("foobarinaZZ\n");
 
-			if (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu > 0 && i < info.len - 1 && info.b.(i+1) = 0 && info.sx.(0).(i) = 1 && i = info.mu - 1) then print_string("foobarina!!\n");
-			if (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu > 0 && i < info.len - 1 && info.b.(i+1) = 1 && info.sx.(1).(i) = 1 && i = info.mu - 2) then print_string("foobarinaZZ\n");
+			if (info.e0g.(i) = 1 && info.e0b.(i) = 0 && info.mu > 0 && i < info.len - 1 && (bit info (i+1)) = 0 && info.sx.(0).(i) = 1 && i = info.mu - 1) then print_string("foobarina!!\n");
+			if (info.e1g.(i) = 1 && info.e1b.(i) = 0 && info.mu > 0 && i < info.len - 1 && (bit info (i+1)) = 1 && info.sx.(1).(i) = 1 && i = info.mu - 2) then print_string("foobarinaZZ\n");
 
 									
 			if (info.e0g.(i) = 1 && info.e0b.(i) = 0) then (
@@ -550,43 +554,43 @@ let test_assumptions game strategy valu =
 					if (counter.(0).(i) = x) then print_string ("\nLoops " ^ string_of_int i ^ " / " ^ string_of_int counter.(0).(i) ^ "\n");
 			);
 			if (info.e0g.(i) = 0 && info.e0b.(i) = 1 && info.b.(0) = 1) then (
-					if (i < info.len - 1 && info.b.(i+1) = 0) then failwith "asdf";
+					if (i < info.len - 1 && (bit info (i+1)) = 0) then failwith "asdf";
 			);
 			if (info.e1g.(i) = 0 && info.e1b.(i) = 1 && info.b.(0) = 1) then (
-					if (i < info.len - 1 && info.b.(i+1) = 1) then failwith "asdf";
+					if (i < info.len - 1 && (bit info (i+1)) = 1) then failwith "asdf";
 			);
 			if (info.e0g.(i) = 0 && info.e0b.(i) = 1) then (
-					let x = if info.b.(0) = 0 && (info.sx.(0).(i) = 0 || i = info.len - 1 || info.b.(i+1) = 0) then 1 else 0 in
+					let x = if info.b.(0) = 0 && (info.sx.(0).(i) = 0 || i = info.len - 1 || (bit info (i+1)) = 0) then 1 else 0 in
 					
-					if (x = 0 &&  i < info.len - 1 && info.b.(i+1) = 0) then failwith "asdf";
+					if (x = 0 &&  i < info.len - 1 && (bit info (i+1)) = 0) then failwith "asdf";
 					
 					if (info.sx.(0).(i) = 1 && info.b.(0) = 1 && info.mu != i+1) then failwith "fdsay";
-					if (info.sx.(0).(i) = 1 && info.b.(0) = 1 && i > 0 && info.b.(1) = 1) then failwith "rrer";
-					if (info.sx.(0).(i) = 1 && info.b.(0) = 1 && info.b.(i+1) = 0) then failwith "fdsay";
-					if (info.sx.(0).(i) = 1 && info.b.(0) = 1 && i >= 1 && info.b.(1) = 1) then failwith "fdsay";
-					if (info.sx.(0).(i) = 0 && info.b.(0) = 1 && (info.b.(1) = 1 && info.mu != 1)) then failwith "fdsay!";
-					if (info.b.(0) = 1 && info.mu > 1 && info.b.(1) = 1) then failwith "fdsfdfdfdfax";
+					if (info.sx.(0).(i) = 1 && info.b.(0) = 1 && i > 0 && (bit info (1)) = 1) then failwith "rrer";
+					if (info.sx.(0).(i) = 1 && info.b.(0) = 1 && (bit info (i+1)) = 0) then failwith "fdsay";
+					if (info.sx.(0).(i) = 1 && info.b.(0) = 1 && i >= 1 && (bit info (1)) = 1) then failwith "fdsay";
+					if (info.sx.(0).(i) = 0 && info.b.(0) = 1 && ((bit info (1)) = 1 && info.mu != 1)) then failwith "fdsay!";
+					if (info.b.(0) = 1 && info.mu > 1 && (bit info (1)) = 1) then failwith "fdsfdfdfdfax";
 
-										if (info.b.(0) = 1 && info.b.(info.mu) = 0) then failwith "fdsazzzx";
+										if (info.b.(0) = 1 && (bit info (info.mu)) = 0) then failwith "fdsazzzx";
 
 										
 					if (counter.(0).(i) = x) then print_string ("\nLoops " ^ string_of_int i ^ " / " ^ string_of_int x ^ "\n");
 			);
 			
-				  if (i + 1 < info.len && info.b.(i+1) = 1 && info.sx.(0).(i) = 1 && info.g.(i) = 1) then failwith "asdfasf";
-				  if (i + 1 < info.len && info.b.(i+1) = 0 && info.sx.(1).(i) = 1 && info.g.(i) = 0) then failwith "asdfasf";
+				  if (i + 1 < info.len && (bit info (i+1)) = 1 && info.sx.(0).(i) = 1 && info.g.(i) = 1) then failwith "asdfasf";
+				  if (i + 1 < info.len && (bit info (i+1)) = 0 && info.sx.(1).(i) = 1 && info.g.(i) = 0) then failwith "asdfasf";
 			
 			if (info.e0g.(i) = 1 && info.e0b.(i) = 1) then (
 					if (counter.(0).(i) = 1) then print_string ("\nLoops " ^ string_of_int i ^ " / " ^ string_of_int counter.(0).(i) ^ "\n");
-					let x = if info.e.(0) = 0 || info.g.(0) != info.b.(1) then 1 else 0 in
+					let x = if info.e.(0) = 0 || info.g.(0) != (bit info (1)) then 1 else 0 in
 					
-				  if (i + 1 < info.len && info.b.(i+1) = 1 && info.sx.(0).(i) = 1) then failwith "asdfasf";
-					if (info.s.(0) = 0 && info.g.(0) = info.b.(1) && info.e.(0) = 1) then failwith "w00t";
+				  if (i + 1 < info.len && (bit info (i+1)) = 1 && info.sx.(0).(i) = 1) then failwith "asdfasf";
+					if (info.s.(0) = 0 && info.g.(0) = (bit info (1)) && info.e.(0) = 1) then failwith "w00t";
 					
-					if (info.e.(0) = 0 &&  info.g.(0) = info.b.(1)) then failwith "nope";
+					if (info.e.(0) = 0 &&  info.g.(0) = (bit info (1))) then failwith "nope";
 					
-					if (info.g.(0) = 0 && info.b.(1) = 1 && info.mu > 1) then failwith "aha";
-					if (info.g.(0) = 1 && info.b.(1) = 0 && info.mu = 1) then failwith "sjs";
+					if (info.g.(0) = 0 && (bit info (1)) = 1 && info.mu > 1) then failwith "aha";
+					if (info.g.(0) = 1 && (bit info (1)) = 0 && info.mu = 1) then failwith "sjs";
 
 					if (counterx.(0).(i) = x) then print_string ("\nLoops " ^ string_of_int i ^ " / " ^ string_of_int x ^ "\n");
 			);
@@ -600,25 +604,25 @@ let test_assumptions game strategy valu =
 					if (counter.(1).(i) = x) then print_string ("\nLoops " ^ string_of_int i ^ " / " ^ string_of_int counter.(0).(i) ^ "\n");
 			);
 			if (info.e1g.(i) = 0 && info.e1b.(i) = 1) then (
-					let x = if info.b.(0) = 0 && (info.sx.(1).(i) = 0 || i = info.len - 1 || info.b.(i+1) = 1) then 1 else 0 in
+					let x = if info.b.(0) = 0 && (info.sx.(1).(i) = 0 || i = info.len - 1 || (bit info (i+1)) = 1) then 1 else 0 in
 
-					if (x = 0 &&  i < info.len - 1 && info.b.(i+1) = 1) then failwith "asdf";
+					if (x = 0 &&  i < info.len - 1 && (bit info (i+1)) = 1) then failwith "asdf";
 
 					
 
 					if (info.sx.(1).(i) = 1 && info.b.(0) = 1 && info.mu <= i+1) then failwith "fdsax";
-					if (info.sx.(1).(i) = 1 && info.b.(0) = 1 && i > 0 && info.b.(1) = 1) then failwith "fdsax";
-					if (info.b.(0) = 1 && info.mu > 1 && info.b.(1) = 1) then failwith "fdsfdfdfdfax";
-					if (info.b.(0) = 1 && info.b.(info.mu) = 0) then failwith "fdsazzzx";
-					if (info.sx.(1).(i) = 0 && info.b.(0) = 1 && (info.b.(1) = 1 && info.mu != 1)) then failwith "fdsay?";
+					if (info.sx.(1).(i) = 1 && info.b.(0) = 1 && i > 0 && (bit info (1)) = 1) then failwith "fdsax";
+					if (info.b.(0) = 1 && info.mu > 1 && (bit info (1)) = 1) then failwith "fdsfdfdfdfax";
+					if (info.b.(0) = 1 && (bit info (info.mu)) = 0) then failwith "fdsazzzx";
+					if (info.sx.(1).(i) = 0 && info.b.(0) = 1 && ((bit info (1)) = 1 && info.mu != 1)) then failwith "fdsay?";
 
-					if (info.g.(0) = 0 && info.b.(1) = 1 && info.mu > 1) then failwith "aha";
-					if (info.g.(0) = 1 && info.b.(1) = 0 && info.mu = 1) then failwith "sjs";
+					if (info.g.(0) = 0 && (bit info (1)) = 1 && info.mu > 1) then failwith "aha";
+					if (info.g.(0) = 1 && (bit info (1)) = 0 && info.mu = 1) then failwith "sjs";
 
 					if (counter.(1).(i) = x) then print_string ("\nLoops " ^ string_of_int i ^ " / " ^ string_of_int x ^ "\n");
 					
 					
-					if (info.sx.(1).(i) = 1 && info.b.(i+1) = 0) then (
+					if (info.sx.(1).(i) = 1 && (bit info (i+1)) = 0) then (
 						if (info.eb.(i) = 0) then (
 							print_string "rats";
 						);
@@ -627,29 +631,29 @@ let test_assumptions game strategy valu =
 			);
 			if (info.e1g.(i) = 1 && info.e1b.(i) = 1) then (
 					if (counter.(1).(i) = 1) then print_string ("\nLoops " ^ string_of_int i ^ " / " ^ string_of_int counter.(1).(i) ^ "\n");
-					let x = if info.e.(0) = 0 || info.g.(0) != info.b.(1) then 1 else 0 in
+					let x = if info.e.(0) = 0 || info.g.(0) != (bit info (1)) then 1 else 0 in
 
-				  if (i + 1 < info.len && info.b.(i+1) = 0 && info.sx.(1).(i) = 1) then failwith "asdfasf";
-					if (info.s.(0) = 0 && info.g.(0) = info.b.(1) && info.e.(0) = 1) then failwith "w11t";
-					if (info.e.(0) = 0 && info.g.(0) = info.b.(1)) then failwith "nope";
+				  if (i + 1 < info.len && (bit info (i+1)) = 0 && info.sx.(1).(i) = 1) then failwith "asdfasf";
+					if (info.s.(0) = 0 && info.g.(0) = (bit info (1)) && info.e.(0) = 1) then failwith "w11t";
+					if (info.e.(0) = 0 && info.g.(0) = (bit info (1))) then failwith "nope";
 
 					if (counterx.(1).(i) = x) then print_string ("\nLoops " ^ string_of_int i ^ " / " ^ string_of_int x ^ "\n");
 			);
 															
 																																													
-		if (i >= info.mu && info.b.(i) = 1) || (i < info.mu && i > 0 && info.b.(1) = 1) || (i < info.mu && info.e.(i) = 1) || (i < info.mu && info.b.(0) = 0) then (
+		if (i >= info.mu && info.b.(i) = 1) || (i < info.mu && i > 0 && (bit info (1)) = 1) || (i < info.mu && info.e.(i) = 1) || (i < info.mu && info.b.(0) = 0) then (
 			if (info.s.(i) != 1) then print_string ("\n\nAs" ^ string_of_int i ^ "/" ^ string_of_int info.mu ^ "\n\n");
 		);
 		if (i < info.len-1 && info.mu > 0 && i >= info.mu) then (
-			 if (info.sx.(1 - info.b.(i+1)).(i) != 0) then print_string ("\n\nAs!\n\n");
+			 if (info.sx.(1 - (bit info (i+1))).(i) != 0) then print_string ("\n\nAs!\n\n");
 		);
-		if (i < info.mu - 1 && info.b.(i+1) = 1) then (
+		if (i < info.mu - 1 && (bit info (i+1)) = 1) then (
 				if (info.b.(i) != 1) then print_string ("\n\nAb\n\n");
 		);
 		if (info.b.(i) = 1 && i > 0) ||
 		   (info.b.(i) = 1 && i = 0 && info.mu = 0) ||
-			 (info.b.(1) = 1 && i > 0 && i < info.mu) ||
-			 (info.b.(i) = 1 && i = 0 && info.b.(1) = (if info.mu = 1 then 0 else 1)) then (
+			 ((bit info (1)) = 1 && i > 0 && i < info.mu) ||
+			 (info.b.(i) = 1 && i = 0 && (bit info (1)) = (if info.mu = 1 then 0 else 1)) then (
 				if (info.e.(i) != 1) then print_string ("\n\nAF\n\n");
 		);
 
@@ -657,7 +661,7 @@ let test_assumptions game strategy valu =
 				if (info.g.(i) != (if i != info.mu - 1 then 1 else 0)) then print_string ("\n\nAg\n\n");
 		);
 		if info.mu = 0 && info.b.(0) = 0 && Bits.least_one info.b <= Bits.least_zero info.s && Bits.least_one info.b <= Bits.least_zero info.g && info.eb.(i) = 1 && i < Bits.least_one info.b then print_string  ("\n\nEbbb\n\n");
-		if info.mu = 0 && info.b.(0) = 0 && Bits.least_zero info.g <= Bits.least_one info.b && Bits.least_zero info.g <= Bits.least_zero info.s && info.eb.(i) = 1 && i < Bits.least_zero info.g && (mdplike || info.b.(Bits.least_zero info.g + 1) = 0) then print_string  ("\n\nAbbb\n\n");
+		if info.mu = 0 && info.b.(0) = 0 && Bits.least_zero info.g <= Bits.least_one info.b && Bits.least_zero info.g <= Bits.least_zero info.s && info.eb.(i) = 1 && i < Bits.least_zero info.g && (mdplike || (bit info (Bits.least_zero info.g + 1)) = 0) then print_string  ("\n\nAbbb\n\n");
 		if info.mu = 0 && info.b.(0) = 0 && Bits.least_zero info.s <= Bits.least_one info.b && Bits.least_zero info.s <= Bits.least_zero info.g && info.eb.(i) = 1 && i < Bits.least_zero info.s && mdplike then print_string  ("\n\nCbbb\n\n");
 		*)
 	done;
@@ -708,14 +712,14 @@ in
 			if info.g.(i) = 0 || info.s.(i) = 0 || info.b.(i) = 1 then k := i;
 		done;
 		let k = !k in
-		let set = if (info.b.(k) = 1) then vinfo.bv.(k)
-			        else if info.g.(k) = 0 && info.s.(k) = 1 && (info.eb.(k) = 0 || info.b.(k+1) = 1) then TreeSet.add (find "d" k) (TreeSet.add (find "c" k) vinfo.bv.(k+2))
+		let set = if ((bit info (k)) = 1) then vinfo.bv.(k)
+			        else if info.g.(k) = 0 && info.s.(k) = 1 && (info.eb.(k) = 0 || (bit info (k+1)) = 1) then TreeSet.add (find "d" k) (TreeSet.add (find "c" k) vinfo.bv.(k+2))
 			        else TreeSet.add (find "d" k) vinfo.bv.(0) in
     let set = ref set in
 		for i = k-1 downto 0 do
 			(*
-			if (info.b.(k) = 1 && info.eb.(i) = 1) then failwith "akjsdhfa";
-			if (info.b.(k) = 0 && info.s.(k) = 1 && info.b.(k+1) = 0 && info.eb.(i) = 1) then failwith "foobar";
+			if ((bit info (k)) = 1 && info.eb.(i) = 1) then failwith "akjsdhfa";
+			if ((bit info (k)) = 0 && info.s.(k) = 1 && (bit info (k+1)) = 0 && info.eb.(i) = 1) then failwith "foobar";
 			*)
 			set := TreeSet.add (find "d" i) (TreeSet.add (find "z" i) !set)
 		done;
@@ -730,12 +734,12 @@ in
 			check_valu "leftcyc" "E" i vinfo.fv.(0).(i);			
 			if (i < n-1) then check_valu "ritecyc" "X" i vinfo.fv.(1).(i);
 			
-			if (i < info.mu && info.b.(1) = 1) then check_valu "bisel-l3" "d" i vinfo.rr.(i);
+			if (i < info.mu && (bit info (1)) = 1) then check_valu "bisel-l3" "d" i vinfo.rr.(i);
 			if (i < info.mu) then check_valu_range "bisel-l4" "d" i vinfo.rr.(i) (TreeSet.add (find "d" i) vinfo.bv.(1));
 			(*
-			if (info.mu = 0 && i = 0 && info.g.(0) = 0 && info.b.(0) = 0 && info.b.(1) = 0) then check_valu_range "test" "d" i (TreeSet.add (find "d" i) vinfo.bv.(2)) (TreeSet.add (find "c" i) (TreeSet.add (find "d" i) vinfo.bv.(1)));
-      if (info.mu = 0 && i = 0 && info.g.(0) = 0 && info.b.(0) = 0 && info.b.(1) = 1) then check_valu_range "test" "d" i (TreeSet.add (find "c" i) (TreeSet.add (find "d" i) vinfo.bv.(2))) (TreeSet.add (find "d" i) vinfo.bv.(1));
-      if (info.mu = 0 && i = 0 && info.g.(0) = 1 && info.b.(0) = 0 && info.b.(1) = 1) then check_valu_range "test" "d" i (TreeSet.add (find "d" i) vinfo.bv.(1)) (TreeSet.add (find "z" i) (TreeSet.add (find "d" i) vinfo.bv.(1)));
+			if (info.mu = 0 && i = 0 && info.g.(0) = 0 && info.b.(0) = 0 && (bit info (1)) = 0) then check_valu_range "test" "d" i (TreeSet.add (find "d" i) vinfo.bv.(2)) (TreeSet.add (find "c" i) (TreeSet.add (find "d" i) vinfo.bv.(1)));
+      if (info.mu = 0 && i = 0 && info.g.(0) = 0 && info.b.(0) = 0 && (bit info (1)) = 1) then check_valu_range "test" "d" i (TreeSet.add (find "c" i) (TreeSet.add (find "d" i) vinfo.bv.(2))) (TreeSet.add (find "d" i) vinfo.bv.(1));
+      if (info.mu = 0 && i = 0 && info.g.(0) = 1 && info.b.(0) = 0 && (bit info (1)) = 1) then check_valu_range "test" "d" i (TreeSet.add (find "d" i) vinfo.bv.(1)) (TreeSet.add (find "z" i) (TreeSet.add (find "d" i) vinfo.bv.(1)));
 			*)
  	done;;
 	
@@ -760,8 +764,8 @@ if (info.mu = 0 && info.b.(0) = 0) then (
 			if info.g.(i) = 0 || info.s.(i) = 0 || info.b.(i) = 1 then k := i;
 		done;
 		let k = !k in
-		let set = if info.b.(k) = 1 then vinfo.mbv.(0)
-							else if info.g.(k) = 0 && info.s.(k) = 1 && (info.eb.(k) = 0 (*|| info.b.(k+1) = 1*)) then TreeMap.add (find "d" k) 1.0 (TreeMap.add (find "c" k) 1.0 vinfo.mbv.(k+2))
+		let set = if (bit info (k)) = 1 then vinfo.mbv.(0)
+							else if info.g.(k) = 0 && info.s.(k) = 1 && (info.eb.(k) = 0 (*|| (bit info (k+1)) = 1*)) then TreeMap.add (find "d" k) 1.0 (TreeMap.add (find "c" k) 1.0 vinfo.mbv.(k+2))
 					    else TreeMap.add (find "d" k) 1.0 vinfo.mbv.(0) in
     let set = ref set in
 		for i = k-1 downto 0 do
@@ -804,25 +808,25 @@ let test_improving_switches game strategy valu n =
   	let rec ex i j f = i <= j && ((f i) || (ex (i+1) j f)) in 
 	(*let sgn i = if i > 0 then 1 else 0 in*)
 	let impr_b = Array.init n (fun i ->
-		   (i = info.mu && info.b.(i) = 0 && info.e.(i) = 1 && info.g.(i) = (if i = n-1 then 0 else info.b.(i+1))) ||
-			 (i = info.mu - 1 && info.b.(i) = 1 && info.b.(i+1) = 1) ||
-		   (i < info.mu - 1 && info.b.(i) = 1 && info.b.(i+1) = 0)
+		   (i = info.mu && info.b.(i) = 0 && info.e.(i) = 1 && info.g.(i) = (if i = n-1 then 0 else (bit info (i+1)))) ||
+			 (i = info.mu - 1 && info.b.(i) = 1 && (bit info (i+1)) = 1) ||
+		   (i < info.mu - 1 && info.b.(i) = 1 && (bit info (i+1)) = 0)
 	) in
 	let impr_s_0 = Array.init n (fun i ->
-		     (i = info.mu - 2 && info.b.(i+2) = 1 && info.sx.(0).(i) = 0) ||
-			 (i < info.mu - 2 && info.b.(i+2) = 0 && info.sx.(0).(i) = 0) ||  
-			 (i > info.mu - 2 && i < n-1 && info.sx.(0).(i) = 0 && info.b.(i+1) = 0) ||
-			 (i > info.mu - 2 && i < n-1 && info.sx.(0).(i) = 1 && info.b.(i+1) = 1 && info.b.(0) = 0) ||
-			 (mdplike && i = info.mu - 1 && info.sx.(0).(i) = 1 && info.b.(info.mu) = 1 && info.b.(0) = 1 && (info.b.(1) = 0 || i = 0) && ex 0 i (fun j -> info.eb.(j) = 1))			 
+		     (i = info.mu - 2 && (bit info (i+2)) = 1 && info.sx.(0).(i) = 0) ||
+			 (i < info.mu - 2 && (bit info (i+2)) = 0 && info.sx.(0).(i) = 0) ||  
+			 (i > info.mu - 2 && i < n-1 && info.sx.(0).(i) = 0 && (bit info (i+1)) = 0) ||
+			 (i > info.mu - 2 && i < n-1 && info.sx.(0).(i) = 1 && (bit info (i+1)) = 1 && info.b.(0) = 0) ||
+			 (mdplike && i = info.mu - 1 && info.sx.(0).(i) = 1 && (bit info (info.mu)) = 1 && info.b.(0) = 1 && ((bit info (1)) = 0 || i = 0) && ex 0 i (fun j -> info.eb.(j) = 1))			 
   ) in
 	(*let impr_s_1 = Array.init (n-1) (fun i ->
-		   (i = info.mu - 1 && info.e.(i+1) = 1 && info.g.(i+1) = (if i < n-2 then info.b.(i+2) else 0) && info.sx.(1).(i) = 0) ||
+		   (i = info.mu - 1 && info.e.(i+1) = 1 && info.g.(i+1) = (if i < n-2 then (bit info (i+2)) else 0) && info.sx.(1).(i) = 0) ||
 			 (i < info.mu - 1 && info.b.(0) = 0 && info.sx.(1).(i) = 1) ||  
-			 (i > info.mu - 1 && i < n-1 && info.sx.(1).(i) != info.b.(i+1) && info.sx.(1).(i) * info.b.(0) = 0)
+			 (i > info.mu - 1 && i < n-1 && info.sx.(1).(i) != (bit info (i+1)) && info.sx.(1).(i) * info.b.(0) = 0)
   ) in
 	let impr_e i value =
-		(info.mu >= 1 && info.b.(1) = (if info.mu > 1 then value else 1 - value)) ||
-		(info.mu = 0 && value = if info.e.(0) = 1 && info.g.(0) = info.b.(1) then 1 else 0)
+		(info.mu >= 1 && (bit info (1)) = (if info.mu > 1 then value else 1 - value)) ||
+		(info.mu = 0 && value = if info.e.(0) = 1 && info.g.(0) = (bit info (1)) then 1 else 0)
 	in
 	let impr_g = Array.init n (fun i ->
 		(
@@ -831,7 +835,7 @@ let test_improving_switches game strategy valu n =
 			  (
 					info.ex.(0).(i) = 1 &&
 					i = info.mu &&
-					info.g.(i) != info.b.(i+1)
+					info.g.(i) != (bit info (i+1))
 				) ||
 		    (
 					info.ex.(0).(i) = 0 &&
@@ -874,7 +878,7 @@ let test_improving_switches game strategy valu n =
 								) ||
 								(
 									i = 0 && 
-									info.b.(1) = 1
+									(bit info (1)) = 1
 								)
 							)
 						)
@@ -896,7 +900,7 @@ let test_improving_switches game strategy valu n =
 						(
 							info.mu = 0 &&
 							info.e.(0) = 1 &&
-							info.g.(0) = info.b.(1) &&
+							info.g.(0) = (bit info (1)) &&
 							exit = 0 &&
 							info.sx.(side).(i) >= info.b.(0) &&
 							i > 0
@@ -904,7 +908,7 @@ let test_improving_switches game strategy valu n =
 						(
 							info.mu > 0 &&
 							exit = 1 &&
-							info.b.(1) = 1 - sgn (info.mu - 1)
+							(bit info (1)) = 1 - sgn (info.mu - 1)
 						)
 					)
 				) ||
@@ -913,19 +917,19 @@ let test_improving_switches game strategy valu n =
 					exit = 1 &&
 					info.mu > 1 &&
 					i < info.mu &&
-					info.b.(1) = 0 &&
+					(bit info (1)) = 0 &&
 					info.ex.(side).(i) >= i
 				) ||
 				(
 					i = 0 &&
 					info.mu = exit && 
-					info.b.(1) = 1 &&
+					(bit info (1)) = 1 &&
 					exit = 1
 				) ||
 				(
 					i = 0 &&
 					info.mu = exit &&
-					info.g.(0) = info.b.(1) &&
+					info.g.(0) = (bit info (1)) &&
 					exit = 0 &&
 					side != info.g.(0)
 				)
@@ -937,7 +941,7 @@ let test_improving_switches game strategy valu n =
 			(
 				(
 					info.sx.(side).(i) = 1 &&
-					side = (if i >= n-1 then 0 else info.b.(i+1))
+					side = (if i >= n-1 then 0 else (bit info (i+1)))
 				) ||
 				(
 					info.sx.(side).(i) = 0 &&
@@ -956,7 +960,7 @@ let test_improving_switches game strategy valu n =
 			value = 0 &&
 			other_value = 0 &&
 			(
-				let better_exit = (info.mu >= 1 && info.b.(1) = (if info.mu > 1 then exit else 1 - exit)) || (info.mu = 0 && exit = if info.e.(0) = 1 && info.g.(0) = info.b.(1) then 1 else 0) in
+				let better_exit = (info.mu >= 1 && (bit info (1)) = (if info.mu > 1 then exit else 1 - exit)) || (info.mu = 0 && exit = if info.e.(0) = 1 && info.g.(0) = (bit info (1)) then 1 else 0) in
 				(
 					info.sx.(side).(i) = 1 &&
 					(
@@ -967,10 +971,10 @@ let test_improving_switches game strategy valu n =
 						i >= n-1 ||
 						(
 							side = 1 &&
-							info.b.(i+1) = 1
+							(bit info (i+1)) = 1
 						) || (
 							side = 0 &&
-							info.b.(i) >= info.b.(i+1) &&
+							info.b.(i) >= (bit info (i+1)) &&
 							(
 								i > 0 ||
 								info.mu != 1
@@ -1016,11 +1020,11 @@ let initial_strategy_check game strategy n =
 	let result = ref true in
 	for i = 0 to n - 1 do
 		if (info.b.(i) = 1) then (
-			if not (info.g.(i) = (if i = n-1 then 0 else info.b.(i+1)) && info.e.(i) = 1 && info.s.(i) = 1)
+			if not (info.g.(i) = (if i = n-1 then 0 else (bit info (i+1))) && info.e.(i) = 1 && info.s.(i) = 1)
 			then result := false; 
 		);
 		if (i < n - 1) then (
-			if (info.sx.(0).(i) = info.b.(i+1) || info.sx.(1).(i) != info.b.(i+1))
+			if (info.sx.(0).(i) = (bit info (i+1)) || info.sx.(1).(i) != (bit info (i+1)))
 			then result := false;
 		);
 		if info.eee.(0).(0).(i) = info.b.(0)
@@ -1194,9 +1198,9 @@ let test_occrec_assumptions game strategy valu occrec n =
 		let sgn i = if i = 0 then 0 else if i > 0 then 1 else -1 in
 		
 		let assrt_d = Array.init 2 (fun k -> Array.init 2 (fun l -> Array.init n (fun i ->
-			if (info.b.(i) = 1 && (i = n-1 || info.b.(i+1) = k))
+			if (info.b.(i) = 1 && (i = n-1 || (bit info (i+1)) = k))
 			then BitScheme.max_flip_number info.b i (TreeSet.singleton_def (i+1, k)) + (2 * l - 1) * sgn i
-			else if (info.b.(i) = 0 && (i = n-1 || info.b.(i+1) = k))
+			else if (info.b.(i) = 0 && (i = n-1 || (bit info (i+1)) = k))
 			then 2 * BitScheme.bit_flips info.b 0 TreeSet.empty_def - info.b.(0) * sgn i + l 
 			else if (info.b.(i) = 1)
 			then 2 * BitScheme.bit_flips info.b 0 TreeSet.empty_def - info.b.(0) + l
@@ -1213,27 +1217,27 @@ let test_occrec_assumptions game strategy valu occrec n =
 				 + (2 - k) * Bits.to_int info.b + l + (if Bits.least_zero info.b = i then 0 else 1-k)
 				 - 2 * ((if k = 0 then BitScheme.max_flip_number else BitScheme.max_unflip_number) info.b (i+1) TreeSet.empty_def)
 				 + k * (if Bits.greatest_one info.b < i then 0 else Bits.to_int info.b + (if Bits.least_zero info.b = i then 0 else 1))
-				 + l * (1-info.b.(0)) * (1-info.b.(1)) * (1 - k + k *(1-info.b.(2)) * (1-info.b.(3)))
+				 + l * (1-info.b.(0)) * (1-(bit info (1))) * (1 - k + k *(1-(bit info (2))) * (1-(bit info (3))))
 			else if i = n-1
 			then 2 * Bits.to_int info.b + (if Bits.least_zero info.b = i then 0 else 1)
 			else BitScheme.max_flip_number info.b i (TreeSet.singleton_def (i+1, k))
 				 + (2 - k) * Bits.to_int info.b + l + (if Bits.least_zero info.b = i then 0 else 1-k)
 				 - 2 * ((if k = 0 then BitScheme.max_flip_number else BitScheme.max_unflip_number) info.b (i+1) TreeSet.empty_def)				 
 				 + k * (if Bits.greatest_one info.b < i then 0 else Bits.to_int info.b + (if Bits.least_zero info.b = i then 0 else 1))
-				 + (1-k) * l * (if (Bits.least_zero info.b < i) then (if info.b.(0) + info.b.(1) = 1 && ArrayUtils.forall info.b (fun j x -> j < 2 || j >= i || x = 1) then 0 else 1) else 0)
-				 + k * l * (if info.b.(i+1) = 0 && Bits.greatest_one info.b > i && (info.b.(i-1) = 0 || Bits.numb_zero_below info.b i > 1 || (i > 3 && info.b.(0) + info.b.(1) != 1) || (i > 3 && info.b.(i+2) = 1)) then 1 else 0)
-				 + k * l * (if i > 3 && i < n-2 && info.b.(i+1) = 0 && (if Bits.numb_zero_below info.b i > 0 then info.b.(i+2) = 1 else Bits.greatest_one info.b > i) && info.b.(i-1) = 1 && Bits.numb_zero_below info.b i < 2 && Bits.numb_zero_below info.b i = Bits.numb_zero_below info.b 2 then -1 else 0)
+				 + (1-k) * l * (if (Bits.least_zero info.b < i) then (if info.b.(0) + (bit info (1)) = 1 && ArrayUtils.forall info.b (fun j x -> j < 2 || j >= i || x = 1) then 0 else 1) else 0)
+				 + k * l * (if (bit info (i+1)) = 0 && Bits.greatest_one info.b > i && ((bit info (i-1)) = 0 || Bits.numb_zero_below info.b i > 1 || (i > 3 && info.b.(0) + (bit info (1)) != 1) || (i > 3 && (bit info (i+2)) = 1)) then 1 else 0)
+				 + k * l * (if i > 3 && i < n-2 && (bit info (i+1)) = 0 && (if Bits.numb_zero_below info.b i > 0 then (bit info (i+2)) = 1 else Bits.greatest_one info.b > i) && (bit info (i-1)) = 1 && Bits.numb_zero_below info.b i < 2 && Bits.numb_zero_below info.b i = Bits.numb_zero_below info.b 2 then -1 else 0)
 		))) in
 				
 		let assrt_g = Array.init n (fun i ->
 			if i = n-1 then 0
 			else if (Bits.greatest_one info.b < i)
 			then Bits.to_int info.b - 2 + Bits.to_int info.b mod 2
-			else if i = 0 then info.b.(i) * info.b.(i+1) + Bits.to_int (Bits.shri info.b (i+2)) * 2
-			else if i = 1 then info.b.(i) * info.b.(i+1) + Bits.to_int (Bits.shri info.b (i+2)) * 6 + (1-info.b.(i)) * (1-info.b.(i+1)) * (2 * info.b.(0) - 4)
-			else info.b.(i) * info.b.(i+1) + Bits.to_int (Bits.shri info.b (i+2)) * 10 +
-			     Bits.to_int (Bits.onei n i) - 2 + (1-info.b.(i)) * (1-info.b.(i+1)) * (
-				if (ArrayUtils.forall info.b (fun j x -> j < 2 || j >= i || x = 1)) && info.b.(i+1) = 0 then info.b.(1) * 3 + info.b.(0) + info.b.(0) * info.b.(1) - 7 else -9
+			else if i = 0 then info.b.(i) * (bit info (i+1)) + Bits.to_int (Bits.shri info.b (i+2)) * 2
+			else if i = 1 then info.b.(i) * (bit info (i+1)) + Bits.to_int (Bits.shri info.b (i+2)) * 6 + (1-info.b.(i)) * (1-(bit info (i+1))) * (2 * info.b.(0) - 4)
+			else info.b.(i) * (bit info (i+1)) + Bits.to_int (Bits.shri info.b (i+2)) * 10 +
+			     Bits.to_int (Bits.onei n i) - 2 + (1-info.b.(i)) * (1-(bit info (i+1))) * (
+				if (ArrayUtils.forall info.b (fun j x -> j < 2 || j >= i || x = 1)) && (bit info (i+1)) = 0 then (bit info (1)) * 3 + info.b.(0) + info.b.(0) * (bit info (1)) - 7 else -9
 			)
 		) in
 				
@@ -1682,5 +1686,5 @@ let register _ =
 
     register_sub_solver
         (fun g -> universal_solve (universal_solve_init_options_verbose !universal_solve_global_options) strategy_improvement_optimize_fair_worstcase_policy g)
-        "switchfairse" "sfse" "Zadeh's fair policy iteration with lower bound breaking ties";;
+        "switchfairse" "sfse" "Zadeh's fair policy iteration with lower bound breaking ties; checks the invariants of the lower bound proof, so use it on zadehexp games without preprocessing (pgsolver -dgo -dsd -dsg) or with policyitervis";;
 

@@ -44,6 +44,8 @@ type kind = Even_player_strategy | Even_player_disabled | Even_player_improving 
 
 let _ =
   SimpleArgs.parsedef speclist (fun _ -> ()) (header ^ "\nOptions are");
+  (* the MetaPost code goes to stdout; solver messages must not end up in it *)
+  Basics.message_ch := stderr;
   
 (Univsolve.universal_solve_global_options := fun gen_stat verb -> {
 	generate_statistics = gen_stat ;
