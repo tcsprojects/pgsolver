@@ -694,17 +694,10 @@ let subgame_by_node_filter (game: paritygame) pred =
 
 
 let subgame_by_edge_pred (game: paritygame) pred =
-	let n = pg_size game in
-	let g = pg_create n in
-	for i = 0 to n - 1 do
-		pg_set_priority g i (pg_get_priority game i);
-		pg_set_owner g i (pg_get_owner game i);
-		pg_set_desc g i (pg_get_desc game i);
-		ns_iter (fun j ->
-			if pred i j then pg_add_edge g i j
-		) (pg_get_successors game i)
-	done;
-	g;;
+	pg_init (pg_size game) (fun i ->
+		let succs = pg_fold_succ (fun l j -> if pred i j then j :: l else l) [] game i in
+		(pg_get_priority game i, pg_get_owner game i, succs, pg_get_desc game i)
+	);;
 
 let subgame_by_strat game strat = subgame_by_edge_pred game (fun x y -> strat.(x) < 0 || strat.(x) = y);;
 

@@ -6,6 +6,8 @@ open Univsolve;;
 open Transformations;;
 open Basics;;
 
+let int_compare (x : int) y = compare x y
+
 module LocalSolver = struct
 	
 	type 'a doubled = 'a * 'a
@@ -75,15 +77,15 @@ module LocalSolver = struct
 	let _touch (((_,_,data,_), gr, _, _, init_node): 'a state) v =
 		if not (TreeMap.mem v !gr)
 		then let (pr, pl) = data v in
-		     let node = ((v, pr, pl), Default ((ref false, ref false), ref TreeSet.empty_def,
-		                  ref TreeSet.empty_def, ref TreeSet.empty_def, (ref TreeSet.empty_def, ref TreeSet.empty_def),
+		     let node = ((v, pr, pl), Default ((ref false, ref false), ref (TreeSet.empty int_compare),
+		                  ref (TreeSet.empty int_compare), ref (TreeSet.empty int_compare), (ref (TreeSet.empty int_compare), ref (TreeSet.empty int_compare)),
 		                  (init_node plr_Even v, init_node plr_Odd v))) in
 		     gr := TreeMap.add v node !gr
 		
 	let init_state ((start, _, _, _) as pg) init_node =
-		let state = (pg, ref TreeMap.empty_def, (ref (TreeSet.singleton_def start), ref (TreeSet.singleton_def start)),
-		             ((ref TreeSet.empty_def, ref TreeSet.empty_def, ref TreeSet.empty_def),
-		              (ref TreeSet.empty_def, ref TreeSet.empty_def, ref TreeSet.empty_def)),
+		let state = (pg, ref (TreeMap.empty int_compare), (ref (TreeSet.singleton int_compare start), ref (TreeSet.singleton int_compare start)),
+		             ((ref (TreeSet.empty int_compare), ref (TreeSet.empty int_compare), ref (TreeSet.empty int_compare)),
+		              (ref (TreeSet.empty int_compare), ref (TreeSet.empty int_compare), ref (TreeSet.empty int_compare))),
 		             init_node) in
 		_touch state start;
 		state
@@ -138,19 +140,19 @@ module LocalSolver = struct
 	let pop_added_nodes (_,_,_,change,_) pl =
 		let (add,_,_) = _by_player pl change in
 		let s = !add in
-		add := TreeSet.empty_def;
+		add := (TreeSet.empty int_compare);
 		s
 
 	let pop_removed_nodes (_,_,_,change,_) pl =
 		let (_,rem,_) = _by_player pl change in
 		let s = !rem in
-		rem := TreeSet.empty_def;
+		rem := (TreeSet.empty int_compare);
 		s
 		
 	let pop_border_nodes (_,_,_,change,_) pl =
 		let (_,_,bor) = _by_player pl change in
 		let s = !bor in
-		bor := TreeSet.empty_def;
+		bor := (TreeSet.empty int_compare);
 		s
 
 	let _dbg_msg_tagged v = message_autotagged v (fun _ -> "LOCALSOLVER")
@@ -169,7 +171,7 @@ module LocalSolver = struct
 			)
 		in
 		let processed = ref nodes_with_strat in
-		let todo = ref TreeSet.empty_def in
+		let todo = ref (TreeSet.empty int_compare) in
 		TreeMap.iter (fun v _ -> todo := TreeSet.add v !todo) nodes_with_strat;
 		if not (TreeSet.is_empty !todo) then (
 			_dbg_msg_tagged 3 (fun _ -> "Winning " ^ TreeSet.format string_of_int !todo ^ " for player " ^ string_of_int (if player = plr_Even then 0 else 1) ^ "\n");
@@ -222,14 +224,14 @@ module LocalSolver = struct
 		)
 	
 	let winning st player nodes_with_strat =
-		winning' st player nodes_with_strat TreeMap.empty_def
+		winning' st player nodes_with_strat (TreeMap.empty int_compare)
 
 	let expand ((pg,_,expset,changesets,_) as st) player nodes =
 		let expset = _by_player player expset in
 		let (addedset,removedset,borderset) = _by_player player changesets in
 		let (_,delta,_,_) = pg in
 		_dbg_msg_tagged 3 (fun _ -> "Expand " ^ TreeSet.format string_of_int nodes ^ " for player " ^ string_of_int (if player = plr_Even then 0 else 1) ^ "\n");
-		let winning_maps = (ref TreeMap.empty_def, ref TreeMap.empty_def) in
+		let winning_maps = (ref (TreeMap.empty int_compare), ref (TreeMap.empty int_compare)) in
 		let nodes = ref nodes in
 		while not (TreeSet.is_empty !nodes) do
 			let v = TreeSet.min_elt !nodes in
@@ -316,7 +318,9 @@ module StrategyImprovement = struct
 
 	type valuation =
 		Top
-	|	Bottom of (int TreeSet.t) * (int * int) TreeSet.t
+	|	Bottom of int Pathset.t * (int * int) list
+	(* the nodes on the path, and for each priority on the path the number of
+	   its occurrences, by decreasing priority *)
 
 	type node_data =
 		node ref *          						(* Strategy *)
@@ -335,7 +339,7 @@ module StrategyImprovement = struct
 	
 	let _format_valuation = function
 		Top -> "TOP"
-	|	Bottom (s, _) -> TreeSet.format string_of_int s
+	|	Bottom (s, _) -> "[" ^ String.concat ", " (List.map string_of_int (Pathset.elements s)) ^ "]"
 	
 	let _format_node_data (strat, valu) =
 		"(" ^ string_of_int !strat ^ ", " ^ _format_valuation !valu ^ ")"
@@ -353,41 +357,63 @@ module StrategyImprovement = struct
 		compare (fst (data v), v) (fst (data w), w)
 	
 	let get_valuation (state, _, _) pl v =
-		if v = -1 then Bottom (TreeSet.empty_def, TreeSet.empty_def)
+		if v = -1 then Bottom (Pathset.empty, [])
 		else let (_, valu) = LocalSolver.get_data state pl v in !valu
 		
 	let compute_valuation (state, _, _) pl v = function
 		Top -> Top
 	|	Bottom (s, t) ->
-			if TreeSet.mem v s then Top
+			if Pathset.mem 0 v s then Top
 			else (
 				let (_, pr, _) = LocalSolver.get_node_info state v in
-				let (without_pr, with_pr) = TreeSet.partition (fun (pr', _) -> pr' != pr) t in
-				let t' = if TreeSet.is_empty with_pr
-				         then TreeSet.add (pr, 1) without_pr
-						 else TreeSet.add (pr, 1 + snd (TreeSet.min_elt with_pr)) without_pr
+				let rec incr_count = function
+					[] -> [(pr, 1)]
+				|	((pr', c) as e) :: rest ->
+						if pr' > pr then e :: incr_count rest
+						else if pr' = pr then (pr, c + 1) :: rest
+						else (pr, 1) :: e :: rest
 				in
-				Bottom (TreeSet.add v s, t')
+				Bottom (Pathset.add 0 v v s, incr_count t)
 			)
 
 	let compare_valuation (state, _, _) pl valu valu' =
 		match (valu, valu') with
-			(Top, _) ->
-				if valu' = Top then 0 else 1
+			(Top, Top) -> 0
+		|	(Top, _) -> 1
 		|	(_, Top) ->
 				-1
 		|	(Bottom (_, t), Bottom (_, t')) -> (
-				if TreeSet.equal t t' then 0
-				else let ((pr, _) as e) = TreeSet.max_elt (TreeSet.sym_diff t t') in
-				     if TreeSet.mem e t
-				     then if plr_benefits pr = pl then 1 else -1
-				     else if plr_benefits pr = pl then -1 else 1
+				(* the largest (priority, count) pair in exactly one of t, t':
+				   walk both lists from the highest priority down *)
+				let sign pr in_t =
+					if (plr_benefits pr = pl) = in_t then 1 else -1
+				in
+				let rec walk t t' =
+					match t, t' with
+						[], [] -> 0
+					|	(pr, _) :: _, [] -> sign pr true
+					|	[], (pr', _) :: _ -> sign pr' false
+					|	(pr, c) :: r, (pr', c') :: r' ->
+							if pr > pr' then sign pr true
+							else if pr < pr' then sign pr' false
+							else if c > c' then sign pr true
+							else if c < c' then sign pr false
+							else walk r r'
+				in
+				walk t t'
 			)
 	
 	let _equal_valuation valu valu' =
 		match (valu, valu') with
 			(Top, Top) -> true
-		|	(Bottom (s, t), Bottom (s', t')) -> TreeSet.equal s s' && TreeSet.equal t t'
+		|	(Bottom (s, t), Bottom (s', t')) ->
+				let rec eq_counts t t' =
+					match t, t' with
+						[], [] -> true
+					|	(p, c) :: r, (p', c') :: r' -> (p : int) = p' && (c : int) = c' && eq_counts r r'
+					|	_ -> false
+				in
+				eq_counts t t' && Pathset.equal s s'
 		|	_ -> false	
 
 	(* Updates the to-be-evaluated set and the improved set s.t.
@@ -433,10 +459,10 @@ module StrategyImprovement = struct
 		let imp = _by_player pl imp in
 		let eva = _by_player pl eva in
 		let todo = ref !eva in
-		eva := TreeSet.empty_def;
+		eva := (TreeSet.empty int_compare);
 		if not (TreeSet.is_empty !todo) then (
 			_dbg_msg_tagged 3 (fun _ -> "Evalute nodes " ^ TreeSet.format string_of_int !todo ^ " for player " ^ string_of_int (if pl = plr_Even then 0 else 1) ^ "\n");
-			let changedval = ref TreeSet.empty_def in
+			let changedval = ref (TreeSet.empty int_compare) in
 			while not (TreeSet.is_empty !todo) do
 				let v = TreeSet.min_elt !todo in
 				_dbg_msg_tagged 3 (fun _ -> "Checking node " ^ string_of_int v ^ "... ");
@@ -473,7 +499,7 @@ module StrategyImprovement = struct
 			TreeSet.iter (fun v -> 
 				TreeSet.iter (fun w -> check := TreeSet.add w !check) (LocalSolver.get_back_edges state pl v);
 			) !changedval;
-			let winningmap = ref TreeMap.empty_def in
+			let winningmap = ref (TreeMap.empty int_compare) in
 			TreeSet.iter (fun v ->
 				let (_,_,pl') = LocalSolver.get_node_info state v in
 				let (strat, valu) = LocalSolver.get_data state pl v in
@@ -501,7 +527,7 @@ module StrategyImprovement = struct
 			) !check;
 			!winningmap
 		)
-		else TreeMap.empty_def
+		else (TreeMap.empty int_compare)
 		
 	let get_local_solver_state (state, _, _) =
 		state
@@ -510,12 +536,12 @@ module StrategyImprovement = struct
 		!(_by_player pl imp)
 		
 	let init_state pg =
-		let init_node _ _ = (ref (-1), ref (Bottom (TreeSet.empty_def, TreeSet.empty_def))) in
+		let init_node _ _ = (ref (-1), ref (Bottom (Pathset.empty, []))) in
 		let state = LocalSolver.init_state pg init_node in
-		(state, (ref TreeSet.empty_def, ref TreeSet.empty_def), (ref TreeSet.empty_def, ref TreeSet.empty_def))
+		(state, (ref (TreeSet.empty int_compare), ref (TreeSet.empty int_compare)), (ref (TreeSet.empty int_compare), ref (TreeSet.empty int_compare)))
 		
 	let stable_win (state, _, _) pl =
-		let mp = ref TreeMap.empty_def in
+		let mp = ref (TreeMap.empty int_compare) in
 		LocalSolver.iterate_nodes state pl (fun v ->
 			let (_, _, pl') = LocalSolver.get_node_info state v in
 			let strat =
@@ -612,7 +638,7 @@ module StrategyImprovementMain = struct
 		let st' = StrategyImprovement.get_local_solver_state st in
 		let s = TreeSet.elements (LocalSolver.get_expansion_set st' pl) in
 		let a = Array.of_list s in
-		TreeSet.singleton_def (a.(Random.int (Array.length a)))
+		TreeSet.singleton int_compare (a.(Random.int (Array.length a)))
 		(*
 		TreeSet.singleton_def (ListUtils.max_elt (fun i j ->
 			let (_, pri, _) = LocalSolver.get_node_info st' i in

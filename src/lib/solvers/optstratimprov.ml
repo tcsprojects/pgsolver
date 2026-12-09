@@ -30,6 +30,23 @@ let compare est1 = function
             in
                 compare'' (Array.length esc1)
 
+(* [compare_add est1 est2 pr] = [compare est1 (add_est est2 pr)], without
+   building the sum *)
+let compare_add est1 est2 pr =
+	match est2 with
+		PosInfty -> (match est1 with PosInfty -> 0 | _ -> -1)
+	|	Escape esc2 -> match est1 with
+			PosInfty -> 1
+		|	Escape esc1 ->
+				let rec cmp j =
+					if j = 0 then 0
+					else let b = if j = pr then esc2.(j-1) + 1 else esc2.(j-1) in
+					     let c = Int.compare esc1.(j-1) b in
+					     if c = 0 then cmp (j-1)
+					     else if j mod 2 = 0 then c else -c
+				in
+				cmp (Array.length esc1)
+
 let add_est est pr =
 	match est with
 		Escape esc ->
@@ -58,11 +75,11 @@ let format_estentry = function PosInfty -> "+oo" | Escape esc ->
 
 let improvement_arena (game: paritygame) estimation =
 	subgame_by_edge_pred game (fun u v ->
-		compare estimation.(u) (add_est estimation.(v) (pg_get_priority game v)) <= 0
+		compare_add estimation.(u) estimation.(v) (pg_get_priority game v) <= 0
 	);;
 
 let zero_arena arena estimation =
-	let pred u v = compare estimation.(u) (add_est estimation.(v) (pg_get_priority arena v)) = 0 in
+	let pred u v = compare_add estimation.(u) estimation.(v) (pg_get_priority arena v) = 0 in
 	subgame_by_edge_pred arena (fun u v -> let pl = pg_get_owner arena u in
 					       let delta = pg_get_successors arena u in
 					       (pred u v) && ((pl = plr_Odd) || (ns_forall (pred u) delta))
@@ -93,6 +110,67 @@ let improv_pot game d (u, v) est =
     let est' = add_est est.(v) (pg_get_priority game v) in
     subtraction d (est', est.(u))
 
+(* [pot_plus updg est u v pr] = [addition d (updg, improv_pot game d (u, v) est)]
+   where [pr] is the priority of [v]; one array instead of three *)
+let pot_plus updg est u v pr =
+	match est.(v), est.(u) with
+		PosInfty, PosInfty -> (match updg with PosInfty -> PosInfty | Escape g -> Escape (Array.copy g))
+	|	PosInfty, _ -> PosInfty
+	|	_, PosInfty -> failwith "neg infty"
+	|	Escape a, Escape b -> (
+			match updg with
+				PosInfty -> PosInfty
+			|	Escape g ->
+					let r = Array.init (Array.length g) (fun i -> g.(i) + a.(i) - b.(i)) in
+					if pr > 0 then r.(pr - 1) <- r.(pr - 1) + 1;
+					Escape r
+		)
+
+(* binary min-heap of (estimation, node), ordered by estimation, then node *)
+module EstHeap = struct
+	type t = { mutable data: (estentry * int) array; mutable size: int }
+	let create () = { data = [||]; size = 0 }
+	let less (e1, i1) (e2, i2) =
+		let c = compare e1 e2 in
+		c < 0 || (c = 0 && i1 < i2)
+	let push h x =
+		if h.size = Array.length h.data then (
+			let d = Array.make (max 16 (2 * h.size)) x in
+			Array.blit h.data 0 d 0 h.size;
+			h.data <- d
+		);
+		let a = h.data in
+		let i = ref h.size in
+		h.size <- h.size + 1;
+		while !i > 0 && less x a.((!i - 1) / 2) do
+			a.(!i) <- a.((!i - 1) / 2);
+			i := (!i - 1) / 2
+		done;
+		a.(!i) <- x
+	let pop_min h =
+		if h.size = 0 then None
+		else (
+			let a = h.data in
+			let top = a.(0) in
+			h.size <- h.size - 1;
+			let x = a.(h.size) in
+			let n = h.size in
+			let i = ref 0 in
+			let continue = ref true in
+			while !continue do
+				let l = 2 * !i + 1 in
+				if l >= n then continue := false
+				else (
+					let c = if l + 1 < n && less a.(l + 1) a.(l) then l + 1 else l in
+					if less a.(c) x then (a.(!i) <- a.(c); i := c)
+					else continue := false
+				)
+			done;
+			if n > 0 then a.(!i) <- x;
+			Some top
+		)
+end
+
 let minop ests = if Array.length ests = 0 then PosInfty else array_max ests (fun x y -> compare x y > 0);;
 
 let maxop ests = array_max ests (fun x y -> compare x y < 0);;
@@ -115,7 +193,19 @@ let basic_update_step arena d estimation =
 	let red_all_evaluated = ref [] in
 	let red_one0_evaluated = ref [] in
 	let green_all_evaluated = ref [] in
-	let red_rest = ref [] in
+	(* pending.(j) = number of successors of j that are not evaluated yet *)
+	let pending = Array.init n (fun j -> pg_succ_count arena j) in
+	(* Rule 4: best.(r) is the minimum, over the evaluated successors g of the
+	   red node r, of upd(g) plus the improvement potential of (r, g). The heap
+	   holds the finite values; entries of nodes that have left state 0 or have
+	   a smaller value now are skipped. Red nodes without such a value are taken
+	   in increasing order via inf_next. As before, Rule 4 picks a node with the
+	   least value and, among those, the least index. *)
+	let best = Array.make n PosInfty in
+	let heap = EstHeap.create () in
+	let inf_next = ref 0 in
+	let is_red_rest r = pg_get_owner arena r = plr_Odd && pg_succ_count arena r > 0 in
+	let pot_from r g = pot_plus upd.(g) estimation r g (pg_get_priority arena g) in
 
 	let dequeue l =
 		let h = List.hd !l in
@@ -128,17 +218,17 @@ let basic_update_step arena d estimation =
 						       then green_all_evaluated := i::!green_all_evaluated
 						       else red_all_evaluated := i::!red_all_evaluated;
 						       eval_state.(i) <- 2
-						     )
-						     else if pl = plr_Odd then red_rest := i::!red_rest) arena;
-			     
+						     )) arena;
+
 	let update_todo i =
 		eval_state.(i) <- 1;
 		decr todo;
-		ns_iter (fun j ->
+		pg_iter_pred (fun j ->
+			   pending.(j) <- pending.(j) - 1;
 			   let pl = pg_get_owner arena j in
 			   let delta = pg_get_successors arena j in
 			   if (eval_state.(j) = 0) || (eval_state.(j) = 3) then (
-			     if ns_forall (fun k -> eval_state.(k) = 1) delta then (
+			     if pending.(j) = 0 then (
                 	       if pl = plr_Even
 			       then green_all_evaluated := j::!green_all_evaluated
 			       else red_all_evaluated := j::!red_all_evaluated;
@@ -152,7 +242,21 @@ let basic_update_step arena d estimation =
                 	       )
 			     )
 			   )
-			  ) (pg_get_predecessors arena i)
+			  ) arena i
+	in
+
+	(* after upd.(g) is set: offer the new value to the red predecessors *)
+	let relax g =
+		if not (is_infty upd.(g)) then
+			pg_iter_pred (fun r ->
+				if eval_state.(r) = 0 && pg_get_owner arena r = plr_Odd then (
+					let c = pot_from r g in
+					if compare c best.(r) < 0 then (
+						best.(r) <- c;
+						EstHeap.push heap (c, r)
+					)
+				)
+			) arena g
 	in
 
 	while !todo > 0 do
@@ -162,7 +266,8 @@ let basic_update_step arena d estimation =
 				msg_tagged 3 (fun _ -> "Rule 1 is applied to " ^ string_of_int r ^ " : ");
                 update_todo r;
                 let delta = Array.of_list (ns_nodes (pg_get_successors arena r)) in
-                upd.(r) <- minop (Array.map (fun g -> addition d (upd.(g), (improv_pot arena d (r, g) estimation))) delta);
+                upd.(r) <- minop (Array.map (fun g -> pot_from r g) delta);
+                relax r;
                 msg_plain 3 (fun _ -> format_estentry upd.(r) ^ "\n");
             )
 		)
@@ -172,6 +277,7 @@ let basic_update_step arena d estimation =
 				msg_tagged 3 (fun _ -> "Rule 2 is applied to " ^ string_of_int r ^ " : ");
                 update_todo r;
                 upd.(r) <- Escape (Array.make d 0);
+                relax r;
                 msg_plain 3 (fun _ -> format_estentry upd.(r) ^ "\n");
             )
 		)
@@ -183,26 +289,29 @@ let basic_update_step arena d estimation =
                 let delta =  Array.of_list (ns_nodes (pg_get_successors arena r)) in
                 if Array.length delta = 0
                 then upd.(r) <- Escape (Array.make d 0)
-                else upd.(r) <- maxop (Array.map (fun g -> addition d (upd.(g), (improv_pot arena d (r, g) estimation))) delta);
+                else upd.(r) <- maxop (Array.map (fun g -> pot_from r g) delta);
+                relax r;
                 msg_plain 3 (fun _ -> format_estentry upd.(r) ^ "\n");
             )
 		)
 		else (
-			red_rest := List.filter (fun r -> eval_state.(r) = 0) !red_rest;
-			let (i, est) = List.fold_left (fun (i, est) r ->
-						       let delta =  Array.of_list (ns_nodes (pg_get_successors arena r)) in
-						       let est' = minop (Array.map (fun g ->
-										    if eval_state.(g) = 1
-										    then addition d (upd.(g), (improv_pot arena d (r, g) estimation))
-										    else PosInfty
-										   ) delta) in
-						       if (i = -1) || (compare est est' >= 0)
-						       then (r, est')
-						       else (i, est)
-						      ) (-1, PosInfty) !red_rest in
+			let rec pop () =
+				match EstHeap.pop_min heap with
+					Some (e, r) -> if eval_state.(r) = 0 && compare e best.(r) = 0 then Some (r, e) else pop ()
+				|	None -> None
+			in
+			let (i, est) =
+				match pop () with
+					Some x -> x
+				|	None ->
+						while !inf_next < n && not (eval_state.(!inf_next) = 0 && is_red_rest !inf_next) do incr inf_next done;
+						if !inf_next >= n then failwith "optstratimprov: no rule applicable";
+						(!inf_next, PosInfty)
+			in
 			msg_tagged 3 (fun _ -> "Rule 4 is applied to " ^ string_of_int i ^ " : ");
 			update_todo i;
 			upd.(i) <- est;
+			relax i;
 			msg_plain 3 (fun _ -> format_estentry upd.(i) ^ "\n");
 		)
  	done;

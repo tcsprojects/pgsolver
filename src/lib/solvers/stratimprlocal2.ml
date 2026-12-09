@@ -7,6 +7,8 @@ open Basics;;
 
 (* Unoptimized implementation *)
 
+let int_compare (x : int) y = compare x y
+
 type node_data = {
 	index: node;
 	priority: priority;
@@ -15,7 +17,7 @@ type node_data = {
 	mutable unexpanded: (int TreeSet.t);
 	mutable valuation: valuation_type;
 }
-and valuation_type = (node_data Digraph.node) * (node_data Digraph.nodes)
+and valuation_type = (node_data Digraph.node) * (node_data Digraph.node Pathset.t)
 
 type global_data = {
 	game:                   partial_paritygame;
@@ -44,7 +46,7 @@ let format_node node =
 	idx_fmt content.strategy ^ " " ^
 	TreeSet.format string_of_int content.unexpanded ^ " " ^
 	idx_fmt (fst content.valuation) ^ " " ^
-	TreeSet.format idx_fmt (snd content.valuation) ^ " " ^
+	"[" ^ String.concat ", " (List.map idx_fmt (Pathset.elements (snd content.valuation))) ^ "] " ^
 	TreeSet.format idx_fmt (Digraph.get_fwd_edges node) ^ " " ^
 	TreeSet.format idx_fmt (Digraph.get_bwd_edges node);;
 	
@@ -93,15 +95,13 @@ let compare_valuation player v w =
 	let c = compare_node_reward player cyclev cyclew in
 	if c != 0 then c else (
 		let cycleplayer = plr_benefits (Digraph.get_content cyclev).priority in
-		let best = ref cyclev in
-		TreeSet.iter (fun node ->
-			if compare_node_relevance node !best > 0 then best := node
-		) (TreeSet.sym_diff pathv pathw);
-		if compare_node_relevance !best cyclev > 0
-		then (if TreeSet.mem !best pathv then 1 else -1) *
-			 (if plr_benefits (Digraph.get_content !best).priority = player then 1 else -1)
-		else let c = compare (TreeSet.cardinal pathv) (TreeSet.cardinal pathw) in
-			 if cycleplayer = player then -c else c
+		match Pathset.max_diff pathv pathw with
+			Some (best, in_v) when compare_node_relevance best cyclev > 0 ->
+				(if in_v then 1 else -1) *
+				(if plr_benefits (Digraph.get_content best).priority = player then 1 else -1)
+		|	_ ->
+				let c = compare (Pathset.cardinal pathv) (Pathset.cardinal pathw) in
+				if cycleplayer = player then -c else c
 	)
 
 
@@ -146,7 +146,7 @@ let evaluate (gd: global_data) =
 			done;
 			current := !best;
 			(Digraph.get_content !current).valuation <-
-				(!current, Digraph.empty_nodes ())
+				(!current, Pathset.empty)
 		);
 		(* Now current contains the first valid node. Propagate backwards! *)
 		let valued = ref (Digraph.empty_nodes ()) in
@@ -159,7 +159,8 @@ let evaluate (gd: global_data) =
 					if (not (TreeSet.mem w !valued)) &&
 					   (Digraph.equal_node (Digraph.get_content w).strategy node) &&
 					   (TreeSet.mem w changed) then (
-						(Digraph.get_content w).valuation <- (cycle, TreeSet.add w path);
+						let cw = Digraph.get_content w in
+						cw.valuation <- (cycle, Pathset.add cw.priority cw.index w path);
 						prop_backwards w
 					)
 				) (Digraph.get_bwd_edges node)
@@ -232,8 +233,8 @@ let expand (gd: global_data) nodes expand_policy =
 				priority = pr;
 				owner = pl;
 				strategy = node;
-				unexpanded = TreeSet.of_list_def unknown;
-				valuation = (node, Digraph.empty_nodes ())
+				unexpanded = TreeSet.of_list int_compare unknown;
+				valuation = (node, Pathset.empty)
 			} in
 			Digraph.set_content node content;
 			TreeSet.iter (fun node' ->
@@ -296,8 +297,8 @@ let init_global_data pg =
 {
 	game = pg;
 	graph = Digraph.create ();
-	exp_back_edges = TreeMap.add start (Digraph.empty_nodes ()) TreeMap.empty_def;
-	index_to_node = TreeMap.empty_def;
+	exp_back_edges = TreeMap.add start (Digraph.empty_nodes ()) (TreeMap.empty int_compare);
+	index_to_node = TreeMap.empty int_compare;
 	improvable0 = Digraph.empty_nodes ();
 	improvable1 = Digraph.empty_nodes ();
 	expandable0 = Digraph.empty_nodes ();
