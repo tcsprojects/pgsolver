@@ -163,6 +163,11 @@ one algorithm that should be used for solving. The currently understood command-
 	Generates a game using one of the included generators directly for \pgsolver to
 	solve.
 
+\item[{\ttfamily --seed \nonterminal{n}}] \ \\
+	Initialises the random number generator with the integer \nonterminal{n}, so that
+	randomised solvers and generators behave the same in every run. Without this option
+	the generator is seeded randomly.
+
 
 % 
 % \item[{\ttfamily --viasat}] \enspace or {\ttfamily -vs} \\

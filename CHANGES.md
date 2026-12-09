@@ -1,3 +1,60 @@
+## v5.0
+
+Performance:
+
+- Parity games are stored as arrays (priority, owner, successors,
+  predecessors, description), and node sets as sorted integer arrays. The
+  attractor looks at each edge once.
+- The `recursive` solver (Zielonka) runs in place on the game, marking
+  subgames instead of copying them, and applies the universal
+  preprocessing (SCC decomposition, special games) only to the input game.
+  The old behaviour, preprocessing at every recursion level, is the solver
+  option `-el` (`--everylevel`), e.g. `pgsolver -global recursive -x "-el"`.
+- Players, nodes and node sets are compared as integers; there were
+  polymorphic comparisons in all solvers. Strategy improvement uses its
+  own integer-keyed graph and table modules.
+- Removed several quadratic steps, e.g. in `subgame_by_node_filter` and in
+  the single-player solver of the universal preprocessing.
+- A faster game parser, which also accepts Windows line endings.
+- Examples: a random game with 1,000,000 nodes is parsed and solved by
+  `recursive` in 5.0 s instead of 13.8 s; `stratimprove` on road5 takes
+  0.7 s instead of 5.8 s, `policyiter` on clique300 0.2 s instead of
+  3.3 s, `bigstep` on ladder10k 4.6 s instead of 12.2 s.
+- `optstratimprov` keeps its candidates in a priority queue instead of
+  rescanning all nodes at every step, and no longer copies estimation
+  vectors per edge (ladder10k 22 s -> 0.2 s, rg2k 11.9 s -> 0.6 s).
+  `stratimprloc2` and `stratimprlocal` compare path valuations from the most
+  relevant node down and stop at the first difference (`stratimprloc2`
+  ladder10k 10.9 s -> 0.2 s; `stratimprlocal` ladder2k > 60 s -> 8 s).
+  These three solvers return the same solutions as before.
+
+Changes for users of the library:
+
+- `Paritygame.player` is `private int`.
+- New functions on games: `pg_succ_count`, `pg_pred_count`, `pg_iter_succ`,
+  `pg_iter_pred`, `pg_fold_succ`, `pg_fold_pred`, `pg_exists_succ`,
+  `pg_forall_succ`, `pg_has_edge`, `pg_pack`; the module
+  `Paritygame.NodeQueue`; `ns_random` for a random element of a node set.
+  `ns_some` now returns a fixed element instead of a random one.
+- `dynamic_paritygame` uses `Pgdyngraph.DynamicGraph`, which has the same
+  interface as tcs-lib's `Tcsgraph.DynamicGraph`.
+- Generators raise `Generatorregistry.Invalid_arguments` on wrong arguments
+  instead of exiting the program.
+- The library no longer seeds the random number generator; programs using
+  it must call `Random.self_init` or `Random.init` themselves.
+
+Other changes:
+
+- `pgsolver` and `generator` have the option `--seed <n>` for reproducible
+  runs.
+- A regression test suite: `dune test` runs every solver on random games
+  and checks the results against each other and with the verifiers.
+- Removed the old `*_aux.ml` programs, the unused `philosophers` generator
+  and the dependency on `num`.
+- The licence text in LICENSE.md and the manual is the BSD 3-Clause
+  licence.
+
+
 ## v4.5
 
 - The apps `generator` (parity game generators, e.g. `generator --generator

@@ -25,6 +25,11 @@ and corresponding strategy can easily be obtained, in the latter case as a rando
 strategy for example. In the other cases a winning strategy can be assembled out of
 strategies for smaller subgames and an attractor strategy for one of the players
 reaching the set of nodes with maximal priority in the game.
+
+The implementation works in place on the input game and applies the universal optimisations
+(cf.\ Sect.~\ref{sec:universal}) only once, to the input game. With the solver option \texttt{-el}
+(\texttt{--everylevel}), i.e.\ \texttt{pgsolver -global recursive -x "-el"}, it optimises every
+subgame in the recursion instead, which is how versions before 5.0 worked.
 \begin{center}
   \begin{tabular}{|l|p{8cm}|}
     \hline
