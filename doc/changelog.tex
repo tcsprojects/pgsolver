@@ -11,6 +11,11 @@ Changes incorporated into version 5.0:
 \item[$\ast \ast$] Parity games and node sets are stored in arrays, players and nodes are compared as integers, and several
      quadratic steps have been removed. Most solvers are considerably faster, e.g.\ the recursive algorithm solves a random
      game with $10^6$ nodes in less than half the time.
+\item[$\ast \ast$] Games in which only one player has choices are solved by SCC refinement in close to linear time. This
+     concerns the universal optimisations and the verification of solutions, e.g.\ model checker ladder games and
+     elevator games are solved in seconds instead of not at all. The winning regions are the same as before, but strategies
+     in such games can differ from those computed by version 4.5.
+\item[$\ast$] Faster game parser, SCC decomposition and priority compression, and faster output of solutions.
 \item[$\ast$] The solvers \texttt{optstratimprov}, \texttt{stratimprloc2} and \texttt{stratimprlocal} are much faster on
      larger games, e.g.\ ladder games with $10^4$ nodes, and return the same solutions as before.
 \item[$\ast \ast$] The recursive algorithm works in place and applies the universal optimisations only to the input game.

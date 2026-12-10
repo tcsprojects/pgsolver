@@ -41,87 +41,170 @@ let solve_cycle_scc game =
 
 
 
+(* Solves a game in which only [player] has choices: every node of the
+   opponent has at most one successor.
+
+   The player wins from a node iff they can reach a cycle whose highest
+   priority is good for them. The nodes on such cycles are found by SCC
+   refinement: in every nontrivial SCC of the current region, either the
+   highest priority p is good for the player, and then every node of the SCC
+   lies on a good cycle (go to a p-node, take an edge inside the SCC, repeat),
+   or it is bad, and then the p-nodes lie on no good cycle inside the region;
+   they are removed and the rest of the SCC is refined further. This takes
+   O(d * (n + m)) for d distinct priorities, and much less on typical games.
+   The winning region is then the attractor of these nodes. *)
 let solve_single_player_scc game player =
   let n = pg_size game in
   let strategy = str_make n in
-  let temp_strat = str_make n in
   let solution = sol_make n in
-  
-  (* temp_strat.(w) is only valid if stamp.(w) = !cur; this avoids clearing
-     an array of size n for every candidate node *)
-  let stamp = Array.make n 0 in
-  let cur = ref 0 in
-  let visited w = stamp.(w) = !cur && str_get temp_strat w != nd_undef in
-  let clear_visited _ = incr cur in
+  let good pr = prio_good_for_player pr player in
+  let succ = Array.init n (fun v ->
+    if pg_isDefined game v then begin
+      let a = Array.make (pg_succ_count game v) 0 in
+      let i = ref 0 in
+      pg_iter_succ (fun w -> a.(!i) <- w; incr i) game v;
+      a
+    end else [||]) in
 
-  let can_reach_itself v pr =
-    let queue = SingleOccQueue.create () in
-    let seen = ref [] in
-    let rec can_reach _ = if SingleOccQueue.is_empty queue then
-			     false
-			   else
-			     begin
-			       let (w,u) = SingleOccQueue.take queue in
-			       if visited w || (let pr' = pg_get_priority game w in pr' > pr && not (prio_good_for_player pr' player)) then
-				 can_reach ()
-			       else
-				 begin
-				   stamp.(w) <- !cur;
-				   str_set temp_strat w u;
-				   seen := w :: !seen;
-				   if w=v then
-				     begin
-				       List.iter (fun i ->
-							      sol_set solution i player;
-							      if pg_get_owner game i = player then str_set strategy i (str_get temp_strat i)
-						) !seen;
-				       true
-				     end
-				   else
-				     begin
-				       ns_iter (fun x -> SingleOccQueue.add (x,w) queue) (pg_get_predecessors game w);
-				       can_reach ()
-				     end
-				 end
-			     end
-    in
-    clear_visited ();
-    ns_iter (fun w -> SingleOccQueue.add (w,v) queue) (pg_get_predecessors game v);
-    can_reach ()
-  in
+  let won = Array.make n false in
+  let queue = Array.make n 0 in   (* nodes in the order in which they are won *)
+  let qtail = ref 0 in
+  let win v = won.(v) <- true; queue.(!qtail) <- v; incr qtail in
 
-  let complete_solution_and_strategy _ =
-    clear_visited ();
-    let queue = SingleOccQueue.create () in
-    sol_iter (fun v -> fun pl -> if pl != plr_undef then (
-				   ns_iter (fun w -> if sol_get solution w = plr_undef then SingleOccQueue.add (w,v) queue) (pg_get_predecessors game v)) 
-	     ) solution;
-    while not (SingleOccQueue.is_empty queue) do
-      let (w,v) = SingleOccQueue.take queue in
-      sol_set solution w player;
-      if pg_get_owner game w = player then str_set strategy w v;
-      ns_iter (fun u -> if sol_get solution u = plr_undef then SingleOccQueue.add (u,w) queue) (pg_get_predecessors game w)
+  (* nodes of an SCC whose highest priority p is good: they are won; the
+     strategy leads to the p-nodes by a backward search inside the SCC, and
+     from a p-node to some node of the SCC *)
+  let comp_mark = Array.make n (-1) in
+  let won_cycle comp cid p =
+    Array.iter (fun v -> comp_mark.(v) <- cid) comp;
+    let head = !qtail in
+    Array.iter (fun v ->
+      if pg_get_priority game v = p then begin
+        win v;
+        if pg_get_owner game v = player then
+          strategy.(v) <- (let a = succ.(v) in
+                           let i = ref 0 in
+                           while comp_mark.(a.(!i)) <> cid do incr i done;
+                           a.(!i))
+      end
+    ) comp;
+    let h = ref head in
+    while !h < !qtail do
+      let x = queue.(!h) in
+      incr h;
+      pg_iter_pred (fun y ->
+        if comp_mark.(y) = cid && not won.(y) then begin
+          win y;
+          if pg_get_owner game y = player then strategy.(y) <- x
+        end
+      ) game x
     done
   in
 
-  let good_prios = ref (List.sort (fun p -> fun q -> (-1) * (compare p q)) (pg_get_selected_priorities game (fun pr -> prio_good_for_player pr player))) in
-  let found = ref false in
-  while not !found && !good_prios != [] do
-    let pr = List.hd !good_prios in
-    good_prios := List.tl !good_prios;
+  (* Tarjan's algorithm on the subgraph of the nodes with region.(v) = rid,
+     iterative; [found] is called for every SCC *)
+  let region = Array.make n (-1) in
+  let idx = Array.make n (-1) in
+  let low = Array.make n 0 in
+  let onst = Array.make n false in
+  let tstack = Array.make n 0 and tsp = ref 0 in
+  let cnode = Array.make n 0 and cedge = Array.make n 0 and csp = ref 0 in
+  let counter = ref 0 in
+  let tarjan rid root found =
+    let enter v =
+      idx.(v) <- !counter; low.(v) <- !counter; incr counter;
+      tstack.(!tsp) <- v; incr tsp; onst.(v) <- true;
+      cnode.(!csp) <- v; cedge.(!csp) <- 0; incr csp
+    in
+    enter root;
+    while !csp > 0 do
+      let v = cnode.(!csp - 1) in
+      let i = cedge.(!csp - 1) in
+      if i < Array.length succ.(v) then begin
+        cedge.(!csp - 1) <- i + 1;
+        let w = succ.(v).(i) in
+        if region.(w) = rid then begin
+          if idx.(w) < 0 then enter w
+          else if onst.(w) then low.(v) <- min low.(v) idx.(w)
+        end
+      end else begin
+        decr csp;
+        if !csp > 0 then (let u = cnode.(!csp - 1) in low.(u) <- min low.(u) low.(v));
+        if low.(v) = idx.(v) then begin
+          let k = ref !tsp in
+          while tstack.(!k - 1) <> v do decr k done;
+          let comp = Array.sub tstack (!k - 1) (!tsp - !k + 1) in
+          tsp := !k - 1;
+          Array.iter (fun u -> onst.(u) <- false) comp;
+          found comp
+        end
+      end
+    done
+  in
 
-    let vs = pg_prio_nodes game pr in
-    found := ns_fold (fun b -> fun v -> b || can_reach_itself v pr) false vs;
+  let work = Stack.create () in
+  let all = ref [] in
+  for v = n - 1 downto 0 do if pg_isDefined game v then all := v :: !all done;
+  Stack.push (Array.of_list !all) work;
+  let next_id = ref 0 in
+  while not (Stack.is_empty work) do
+    let nodes = Stack.pop work in
+    let rid = !next_id in
+    incr next_id;
+    Array.iter (fun v -> region.(v) <- rid; idx.(v) <- -1) nodes;
+    Array.iter (fun v ->
+      if idx.(v) < 0 then
+        tarjan rid v (fun comp ->
+          let v0 = comp.(0) in
+          if Array.length comp > 1 || Array.exists (fun w -> w = v0) succ.(v0) then begin
+            let p = Array.fold_left (fun p u -> max p (pg_get_priority game u)) (-1) comp in
+            if good p then begin
+              let cid = !next_id in
+              incr next_id;
+              won_cycle comp cid p
+            end else begin
+              let rest = List.filter (fun u -> pg_get_priority game u < p) (Array.to_list comp) in
+              if rest <> [] then Stack.push (Array.of_list rest) work
+            end
+          end)
+    ) nodes
   done;
-  (if !found then
-    complete_solution_and_strategy ()
-   else
-     begin
-       let pl' = plr_opponent player in 
-       sol_iter (fun i -> fun _ -> sol_set solution i pl';
-				   if pg_get_owner game i = pl' then str_set strategy i (ns_first (pg_get_successors game i))
-		) solution
-     end);
+
+  (* attractor of the won nodes; a node of the opponent without successors is
+     won as well (the opponent cannot move) *)
+  let escapes = Array.make n 0 in
+  for v = 0 to n - 1 do
+    if pg_isDefined game v && not won.(v) && pg_get_owner game v <> player then begin
+      escapes.(v) <- Array.length succ.(v);
+      if escapes.(v) = 0 then win v
+    end
+  done;
+  let h = ref 0 in
+  while !h < !qtail do
+    let x = queue.(!h) in
+    incr h;
+    pg_iter_pred (fun y ->
+      if not won.(y) then begin
+        if pg_get_owner game y = player then (win y; strategy.(y) <- x)
+        else begin
+          escapes.(y) <- escapes.(y) - 1;
+          if escapes.(y) = 0 then win y
+        end
+      end
+    ) game x
+  done;
+
+  let opp = plr_opponent player in
+  for v = 0 to n - 1 do
+    if pg_isDefined game v then begin
+      if won.(v) then solution.(v) <- player
+      else begin
+        solution.(v) <- opp;
+        if pg_get_owner game v = opp then
+          Array.iter (fun w -> if strategy.(v) < 0 && not won.(w) then strategy.(v) <- w) succ.(v)
+      end
+    end
+  done;
   (solution, strategy)
 
       

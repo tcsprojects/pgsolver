@@ -23,6 +23,12 @@ Performance:
 - Universal preprocessing: the SCC decomposition works on integer arrays
   (same SCCs and order as before), subgames of SCCs are copied without
   sorting, and priority compression handles each distinct priority once.
+- Games in which only one player has choices (in the universal
+  preprocessing and in `--verify`) are solved by SCC refinement, close to
+  linear time instead of quadratic: `recursive` solves modelcheckerladder
+  with 200,000 nodes in 1.0 s and elevatorvergm 7 in 1.4 s instead of
+  timing out after 30 s. The winning regions are the same as before, but
+  the strategies in such games can differ from those of 4.5.
 - Examples: a random game with 1,000,000 nodes is parsed and solved by
   `recursive` in 5.0 s instead of 13.8 s; `stratimprove` on road5 takes
   0.7 s instead of 5.8 s, `policyiter` on clique300 0.2 s instead of
