@@ -697,6 +697,26 @@ let collect_max_parity_nodes game =
  * Sub Game Creation                                          *
  **************************************************************)
 
+(* successors w of v with [f w >= 0], mapped by f, in the order of the
+   successor set; [buf] is a scratch buffer *)
+let map_succs buf game v f =
+  let k = ref 0 in
+  pg_iter_succ (fun w ->
+    let w' = f w in
+    if w' >= 0 then begin
+      if !k >= Array.length !buf then begin
+        let b = Array.make (2 * !k + 1) 0 in
+        Array.blit !buf 0 b 0 !k;
+        buf := b
+      end;
+      !buf.(!k) <- w';
+      incr k
+    end
+  ) game v;
+  Array.sub !buf 0 !k
+
+(* In the subgame functions below, node names are mapped monotonically, so
+   the successor arrays come out sorted and pg_init_arrays does not sort. *)
 let subgame_by_node_filter (game: paritygame) pred =
     let n = pg_size game in
     let map_to_sub = Array.make n (-1) in
@@ -706,16 +726,12 @@ let subgame_by_node_filter (game: paritygame) pred =
     ) game;
     let map_to_game = Array.make !count (-1) in
     Array.iteri (fun i j -> if j >= 0 then map_to_game.(j) <- i) map_to_sub;
-    let sub = pg_init !count (fun i ->
+    let buf = ref (Array.make 16 0) in
+    let sub = pg_init_arrays !count (fun i ->
         let j = map_to_game.(i) in
-        let li = ref [] in
-        ns_iter (fun k ->
-            let k' = map_to_sub.(k) in
-            if k' >= 0 then li := k' :: !li
-        ) (pg_get_successors game j);
         (pg_get_priority game j,
          pg_get_owner game j,
-         !li,
+         map_succs buf game j (fun k -> map_to_sub.(k)),
          pg_get_desc game j)
     ) in
     let to_sub i = let j = map_to_sub.(i) in if j < 0 then raise Not_found else j in
@@ -724,8 +740,9 @@ let subgame_by_node_filter (game: paritygame) pred =
 
 
 let subgame_by_edge_pred (game: paritygame) pred =
-	pg_init (pg_size game) (fun i ->
-		let succs = pg_fold_succ (fun l j -> if pred i j then j :: l else l) [] game i in
+	let buf = ref (Array.make 16 0) in
+	pg_init_arrays (pg_size game) (fun i ->
+		let succs = map_succs buf game i (fun j -> if pred i j then j else -1) in
 		(pg_get_priority game i, pg_get_owner game i, succs, pg_get_desc game i)
 	);;
 
@@ -754,10 +771,10 @@ let subgame_by_list game li =
         (fun w -> match Hashtbl.find_opt h w with Some j -> j | None -> -1)
       end
     in
-    pg_init k (fun i ->
+    let buf = ref (Array.make 16 0) in
+    pg_init_arrays k (fun i ->
       let v = nodes.(i) in
-      let succs = pg_fold_succ (fun l w -> let j = index w in if j >= 0 then j :: l else l) [] game v in
-      (pg_get_priority game v, pg_get_owner game v, succs, pg_get_desc game v));;
+      (pg_get_priority game v, pg_get_owner game v, map_succs buf game v index, pg_get_desc game v));;
 
 
 
@@ -818,98 +835,144 @@ let merge_solutions_inplace sol1 sol2 =
 
 type scc = int
 	     
+(* Kosaraju's algorithm: a depth-first search on the successors computes the
+   finishing order, a second pass on the predecessors, in reverse finishing
+   order, collects one SCC per start node. SCCs are numbered in the order in
+   which they are found (sources of the SCC graph first); topology.(c) lists
+   the SCCs that SCC c has edges into, in decreasing order; roots are the SCCs
+   without incoming edges from other SCCs, in decreasing order. *)
 let strongly_connected_components (game: paritygame) (*tgraph*) =
   let l = pg_size game in
   let dfsnum = Array.make l (-1) in
   let index = Array.make l (-1) in
-
-  let todo = ref [] in
-  for i=l-1 downto 0 do
-    if pg_isDefined game i then todo := i :: !todo
-  done;
-
   let n = ref 0 in
   let visited = Array.make l false in
 
-  let dfs v =
-  	let st = Stack.create () in
-  	Stack.push v st;
-  	while not (Stack.is_empty st) do
-  		let u = Stack.pop st in
-  		let pushed = ref false in
-  		if not visited.(u) then (
-  			visited.(u) <- true;
-  			ns_iter (fun w ->
-  				if not visited.(w) then (
-  					if not !pushed then (
-  						Stack.push u st;
-  						pushed := true
-  					);
-  					Stack.push w st
-  				)
-  			) (pg_get_successors game u)
-  		);
-  		if (not !pushed) && (dfsnum.(u) < 0) then (
-  			dfsnum.(u) <- !n;
-  			index.(!n) <- u;
-  			incr n
-  		)
-  	done
+  (* growable int stack *)
+  let st = ref (Array.make (max 16 l) 0) in
+  let sp = ref 0 in
+  let push v =
+    if !sp >= Array.length !st then begin
+      let b = Array.make (2 * !sp) 0 in
+      Array.blit !st 0 b 0 !sp;
+      st := b
+    end;
+    !st.(!sp) <- v;
+    incr sp
   in
 
-  for i=0 to l-1 do
+  (* first pass: finishing order. A node is pushed again below its unvisited
+     successors and finishes when it is popped with nothing left to push. *)
+  let dfs v =
+    push v;
+    while !sp > 0 do
+      decr sp;
+      let u = !st.(!sp) in
+      let pushed = ref false in
+      if not visited.(u) then begin
+        visited.(u) <- true;
+        pg_iter_succ (fun w ->
+          if not visited.(w) then begin
+            if not !pushed then (push u; pushed := true);
+            push w
+          end
+        ) game u
+      end;
+      if (not !pushed) && dfsnum.(u) < 0 then begin
+        dfsnum.(u) <- !n;
+        index.(!n) <- u;
+        incr n
+      end
+    done
+  in
+  for i = 0 to l - 1 do
     if not visited.(i) && pg_isDefined game i then dfs i
   done;
-
   decr n;
+  Array.fill visited 0 l false;
 
-  for i=0 to l-1 do
-    visited.(i) <- false
-  done;
-
-  let sccs = DynArray.create ns_empty in
-  let int_set_empty = TreeSet.empty (fun (a:int) b -> Int.compare a b) in
-  let topology = DynArray.create int_set_empty in
+  (* second pass on the predecessors *)
+  let sccs = ref [] in
   let scc_index = Array.make l (-1) in
   let next_index = ref 0 in
-  let roots = ref int_set_empty in
-  let is_root = ref true in
-
+  let roots = ref [] in
+  let tops = ref (Array.make 16 []) in   (* topology lists, indexed by SCC *)
+  let last_added = ref (Array.make 16 (-1)) in
+  let ensure c =
+    if c >= Array.length !tops then begin
+      let k = 2 * Array.length !tops in
+      let t = Array.make k [] and a = Array.make k (-1) in
+      Array.blit !tops 0 t 0 (Array.length !tops);
+      Array.blit !last_added 0 a 0 (Array.length !last_added);
+      tops := t; last_added := a
+    end
+  in
+  let members = ref (Array.make 16 0) in
   while !n >= 0 do
-    DynArray.insert topology !next_index int_set_empty;
-    is_root := true;
-    todo := [index.(!n)];
-    let scc = ref [] in
-
-    while !todo <> [] do
-      let v = List.hd !todo in
-      todo := List.tl !todo;
-
-      if not visited.(v) && dfsnum.(v) >= 0
-      then (visited.(v) <- true;
-            scc := v :: !scc;
-            let succs = List.sort (fun x -> fun y -> Int.compare dfsnum.(y) dfsnum.(x)) (ns_nodes (pg_get_predecessors game v)) in
-            todo := succs @ !todo;
-            List.iter (fun w -> let c = scc_index.(w) in
-                                if c > -1
-                                then (DynArray.set topology c (TreeSet.add !next_index (DynArray.get topology c));
-                                      is_root := false))
-                       succs)
+    let k = !next_index in
+    ensure k;
+    let is_root = ref true in
+    let cnt = ref 0 in
+    let add_member v =
+      if !cnt >= Array.length !members then begin
+        let b = Array.make (2 * !cnt) 0 in
+        Array.blit !members 0 b 0 !cnt;
+        members := b
+      end;
+      !members.(!cnt) <- v;
+      incr cnt
+    in
+    sp := 0;
+    push index.(!n);
+    while !sp > 0 do
+      decr sp;
+      let v = !st.(!sp) in
+      if not visited.(v) && dfsnum.(v) >= 0 then begin
+        visited.(v) <- true;
+        add_member v;
+        pg_iter_pred (fun w ->
+          let c = scc_index.(w) in
+          if c > -1 then begin
+            is_root := false;
+            if !last_added.(c) <> k then begin
+              !last_added.(c) <- k;
+              !tops.(c) <- k :: !tops.(c)
+            end
+          end
+          else push w
+        ) game v
+      end
     done;
-    let scc = ns_make !scc in
-    DynArray.insert sccs !next_index scc;
-    if !is_root then roots := TreeSet.add !next_index !roots;
-    ns_iter (fun v -> scc_index.(v) <- !next_index) scc;
+    for j = 0 to !cnt - 1 do scc_index.(!members.(j)) <- k done;
+    (* the members in increasing order: sorting is O(c log c); a large SCC
+       (at least l/16 nodes, so there are at most 16 of them) is collected
+       by a scan instead *)
+    let a =
+      if 16 * !cnt >= l then begin
+        let a = Array.make !cnt 0 in
+        let j = ref 0 in
+        for v = 0 to l - 1 do
+          if scc_index.(v) = k then (a.(!j) <- v; incr j)
+        done;
+        a
+      end else begin
+        let a = Array.sub !members 0 !cnt in
+        Array.sort Int.compare a;
+        a
+      end
+    in
+    sccs := NsArr a :: !sccs;
+    if !is_root then roots := k :: !roots;
     incr next_index;
-
     while !n >= 0 && visited.(index.(!n)) do
       decr n
     done
   done;
-  (DynArray.to_array sccs,
+  let count = !next_index in
+  (Array.of_list (List.rev !sccs),
    scc_index,
-   DynArray.to_array (DynArray.map [] (fun s -> TreeSet.fold (fun x -> fun l -> x::l) s []) topology),
-   TreeSet.fold (fun x -> fun l -> x::l) !roots []);;
+   Array.sub !tops 0 count,
+   !roots);;
 
   
 let sccs_compute_leaves roots topology =

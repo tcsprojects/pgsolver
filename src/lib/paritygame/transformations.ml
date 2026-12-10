@@ -31,46 +31,71 @@ let remove_useless_self_cycles_inplace game =
    returns a map newprio -> oldprio *)
 let compact_prio_inplace (pg: paritygame) real_alternation =
   let n = pg_size pg in
-  let getpr i = pg_get_priority pg i in
-  let prios = Array.init n (fun i -> i) in
-  Array.sort (fun i j -> (getpr i) - (getpr j)) prios;
-  let rec count index i last =
-    if i >= n
-    then index
-    else let pr = getpr prios.(i) in
-	 if (pr < 0) || (pr = last)
-	 then count index (i + 1) last
-	 else if last < 0
-	 then count (pr mod 2) (i + 1) pr
-	 else if real_alternation && (pr mod 2 = last mod 2)
-	 then count index (i + 1) pr
-	 else count (index + 1 + (1 + pr - last) mod 2) (i + 1) pr
+  (* the distinct priorities, sorted; the new priority of a node only depends
+     on its old one *)
+  let maxp = ref (-1) in
+  for i = 0 to n - 1 do maxp := max !maxp (pg_get_priority pg i) done;
+  let ds =
+    if !maxp <= 4 * n then begin
+      (* small priorities: a presence array instead of sorting *)
+      let present = Bytes.make (!maxp + 1) '\000' in
+      for i = 0 to n - 1 do
+        let pr = pg_get_priority pg i in
+        if pr >= 0 then Bytes.unsafe_set present pr '\001'
+      done;
+      let l = ref [] in
+      for pr = !maxp downto 0 do
+        if Bytes.get present pr = '\001' then l := pr :: !l
+      done;
+      Array.of_list !l
+    end else begin
+      let ds = Array.make n 0 in
+      let k = ref 0 in
+      for i = 0 to n - 1 do
+        let pr = pg_get_priority pg i in
+        if pr >= 0 then (ds.(!k) <- pr; incr k)
+      done;
+      let ds = Array.sub ds 0 !k in
+      Array.sort Int.compare ds;
+      let d = ref 0 in
+      Array.iteri (fun i pr -> if i = 0 || pr <> ds.(!d - 1) then (ds.(!d) <- pr; incr d)) ds;
+      Array.sub ds 0 !d
+    end
   in
-  let index = 1 + count 0 0 (-1) in
-  let compact = Array.make index (-1) in
-  let rec buildmap newprio i last =
-    if i < n then (
-      let (j, pr) = (prios.(i), getpr prios.(i)) in
-      if (pr < 0)
-      then buildmap newprio (i + 1) last
-      else if (pr = last)
-      then (
-	pg_set_priority pg j newprio;
-        buildmap newprio (i + 1) last
-      )
-      else let pr' = if last < 0
-                     then pr mod 2
-                     else if real_alternation && (pr mod 2 = last mod 2)
-                     then newprio
-                     else newprio + 1 + (1 + pr - last) mod 2 in
-           (
-             compact.(pr') <- pr;
-	     pg_set_priority pg j pr';
-             buildmap pr' (i + 1) pr
-           )
-    )
+  let d = Array.length ds in
+  (* newp.(j) is the new priority of ds.(j) *)
+  let newp = Array.make d 0 in
+  for j = 0 to d - 1 do
+    let pr = ds.(j) in
+    newp.(j) <-
+      if j = 0 then pr mod 2
+      else
+        let last = ds.(j - 1) and newprio = newp.(j - 1) in
+        if real_alternation && (pr mod 2 = last mod 2) then newprio
+        else newprio + 1 + (1 + pr - last) mod 2
+  done;
+  let compact = Array.make (if d = 0 then 1 else newp.(d - 1) + 1) (-1) in
+  Array.iteri (fun j pr -> compact.(newp.(j)) <- pr) ds;
+  let find pr =
+    let lo = ref 0 and hi = ref (d - 1) in
+    while !lo < !hi do
+      let m = (!lo + !hi) lsr 1 in
+      if ds.(m) < pr then lo := m + 1 else hi := m
+    done;
+    !lo
   in
-  buildmap 0 0 (-1);
+  if !maxp <= 4 * n then begin
+    let table = Array.make (!maxp + 1) 0 in
+    Array.iteri (fun j pr -> table.(pr) <- newp.(j)) ds;
+    for i = 0 to n - 1 do
+      let pr = pg_get_priority pg i in
+      if pr >= 0 then pg_set_priority pg i table.(pr)
+    done
+  end else
+    for i = 0 to n - 1 do
+      let pr = pg_get_priority pg i in
+      if pr >= 0 then pg_set_priority pg i newp.(find pr)
+    done;
   compact;;
   
 

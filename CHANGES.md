@@ -20,6 +20,9 @@ Performance:
 - `pgsolver` prints the winning regions with one write per region; before,
   every node was written and flushed separately, which took about a third
   of the running time on a random game with 1,000,000 nodes.
+- Universal preprocessing: the SCC decomposition works on integer arrays
+  (same SCCs and order as before), subgames of SCCs are copied without
+  sorting, and priority compression handles each distinct priority once.
 - Examples: a random game with 1,000,000 nodes is parsed and solved by
   `recursive` in 5.0 s instead of 13.8 s; `stratimprove` on road5 takes
   0.7 s instead of 5.8 s, `policyiter` on clique300 0.2 s instead of
