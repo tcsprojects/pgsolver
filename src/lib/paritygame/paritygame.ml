@@ -333,9 +333,27 @@ let pg_copy pg =
   done;
   pg'
 
-(* bulk construction: successor lists are sorted once, predecessor arrays
-   are filled in a second pass, all adjacency sets end up as arrays *)
-let pg_init n f =
+(* [a] itself if it is sorted and duplicate-free (checked in linear time),
+   otherwise a sorted, duplicate-free copy *)
+let sorted_uniq_array (a : node array) =
+  let n = Array.length a in
+  let i = ref 1 in
+  while !i < n && a.(!i - 1) < a.(!i) do incr i done;
+  if !i >= n then a
+  else begin
+    let b = Array.copy a in
+    Array.sort Int.compare b;
+    let k = ref 1 in
+    for j = 1 to n - 1 do
+      if b.(j) <> b.(!k - 1) then (b.(!k) <- b.(j); incr k)
+    done;
+    Array.sub b 0 !k
+  end
+
+(* bulk construction: successor arrays are sorted once (if necessary),
+   predecessor arrays are filled in a second pass, all adjacency sets end up
+   as arrays *)
+let pg_init_arrays n f =
   let game = pg_create n in
   let succs = Array.make n [||] in
   let indeg = Array.make n 0 in
@@ -344,18 +362,30 @@ let pg_init n f =
     game.prio.(i) <- pr;
     game.owner.(i) <- pl;
     game.desc.(i) <- name;
-    let a = Array.of_list (List.sort_uniq ns_nodeCompare ws) in
+    let a = sorted_uniq_array ws in
     succs.(i) <- a;
-    Array.iter (fun w -> indeg.(w) <- indeg.(w) + 1) a
+    for j = 0 to Array.length a - 1 do
+      let w = Array.unsafe_get a j in
+      indeg.(w) <- indeg.(w) + 1
+    done
   done;
   let preds = Array.map (fun d -> Array.make d 0) indeg in
-  let fill = Array.make n 0 in
-  for i = 0 to n-1 do
-    game.succ.(i) <- NsArr succs.(i);
-    Array.iter (fun w -> preds.(w).(fill.(w)) <- i; fill.(w) <- fill.(w) + 1) succs.(i)
+  (* indeg counts down while the predecessor arrays are filled *)
+  for i = n-1 downto 0 do
+    let a = succs.(i) in
+    game.succ.(i) <- NsArr a;
+    for j = 0 to Array.length a - 1 do
+      let w = Array.unsafe_get a j in
+      let k = indeg.(w) - 1 in
+      indeg.(w) <- k;
+      preds.(w).(k) <- i
+    done
   done;
   for i = 0 to n-1 do game.pred.(i) <- NsArr preds.(i) done;
   game;;
+
+let pg_init n f =
+  pg_init_arrays n (fun i -> let (pr, pl, ws, name) = f i in (pr, pl, Array.of_list ws, name))
 
   
 let pg_remove_nodes game nodes =

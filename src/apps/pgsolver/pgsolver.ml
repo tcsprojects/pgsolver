@@ -271,18 +271,17 @@ let _ =
 		   ) solution;
 
 	  if (!print_strategies) then (
-		  let first = ref false in
 		  message 1 (fun _ -> "\nPlayer 0 wins from nodes:\n  ");
 		  message 1 (fun _ -> "{");
-		  first := true;
-		  List.iter (fun i -> message 1 (fun _ -> (if !first then "" else ", ") ^ nd_show i); first := false) !win0;
+		  (* one message: every message is flushed *)
+		  message 1 (fun _ -> String.concat ", " (List.map nd_show !win0));
 		  message 1 (fun _ -> "}\n");
 		  message 1 (fun _ -> "with strategy\n  ");
 		  message 1 (fun _ -> "[" ^ String.concat "," (List.rev !str0) ^ "]\n\n");
 		  message 1 (fun _ -> "Player 1 wins from nodes:\n  ");
 		  message 1 (fun _ -> "{");
-		  first := true;
-		  List.iter (fun i -> message 1 (fun _ -> (if !first then "" else ", ") ^ nd_show i); first := false) !win1;
+		  (* one message: every message is flushed *)
+		  message 1 (fun _ -> String.concat ", " (List.map nd_show !win1));
 		  message 1 (fun _ -> "}\n");
 		  message 1 (fun _ -> "with strategy\n  ");
 		  message 1 (fun _ -> "[" ^ String.concat "," (List.rev !str1) ^ "]\n");

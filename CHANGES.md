@@ -15,7 +15,11 @@ Performance:
   own integer-keyed graph and table modules.
 - Removed several quadratic steps, e.g. in `subgame_by_node_filter` and in
   the single-player solver of the universal preprocessing.
-- A faster game parser, which also accepts Windows line endings.
+- A faster game parser, which also accepts Windows line endings. Games are
+  built from successor arrays, which are only sorted if necessary.
+- `pgsolver` prints the winning regions with one write per region; before,
+  every node was written and flushed separately, which took about a third
+  of the running time on a random game with 1,000,000 nodes.
 - Examples: a random game with 1,000,000 nodes is parsed and solved by
   `recursive` in 5.0 s instead of 13.8 s; `stratimprove` on road5 takes
   0.7 s instead of 5.8 s, `policyiter` on clique300 0.2 s instead of
@@ -38,7 +42,7 @@ Changes for users of the library:
 - `Paritygame.player` is `private int`.
 - New functions on games: `pg_succ_count`, `pg_pred_count`, `pg_iter_succ`,
   `pg_iter_pred`, `pg_fold_succ`, `pg_fold_pred`, `pg_exists_succ`,
-  `pg_forall_succ`, `pg_has_edge`, `pg_pack`; the module
+  `pg_forall_succ`, `pg_has_edge`, `pg_pack`, `pg_init_arrays`; the module
   `Paritygame.NodeQueue`; `ns_random` for a random element of a node set.
   `ns_some` now returns a fixed element instead of a random one.
 - `dynamic_paritygame` uses `Pgdyngraph.DynamicGraph`, which has the same

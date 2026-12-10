@@ -100,6 +100,11 @@ type paritygame
 
 val pg_create     : int -> paritygame
 val pg_init       : int -> (node -> (priority * player * node list * string option)) -> paritygame
+(* like pg_init, with the successors of a node given as an array. The array
+   may be unsorted and contain duplicates; it is used as it is (not copied)
+   if it is sorted and duplicate-free, so the caller must not modify it
+   afterwards. *)
+val pg_init_arrays : int -> (node -> (priority * player * node array * string option)) -> paritygame
 val pg_size	  : paritygame -> int
 val pg_node_count : paritygame -> int
 val pg_edge_count : paritygame -> int
