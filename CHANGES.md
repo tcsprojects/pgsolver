@@ -61,8 +61,18 @@ Changes for users of the library:
 - The library no longer seeds the random number generator; programs using
   it must call `Random.self_init` or `Random.init` themselves.
 
+Bug fixes (all present in 4.5):
+
+- `smallprog` returned wrong winning regions and `succinctsmallprog` failed
+  with `Invalid_argument("Array.make")` on games in which every priority is
+  0, when run without the universal preprocessing.
+- `policyiter -sirr` (round robin) did not terminate on games in which
+  player 0 owns no node; the same for its lower-bound variant.
+
 Other changes:
 
+- PGSolver requires OCaml 4.12 or newer; it is tested with 4.12, 4.14
+  and 5.x.
 - `opam install pgsolver` and `dune install` install the programs
   `pgsolver`, `pgsolver-generator`, `pgsolver-stratimprgen`,
   `pgsolver-transformer`, `pgsolver-obfuscator`, `pgsolver-compressor`,
@@ -100,7 +110,6 @@ Other changes:
 ## v4.4
 
 - Change from OASIS to DUNE
-- Change from OCAML 4 to OCAML 5
 
 
 ## v4.3

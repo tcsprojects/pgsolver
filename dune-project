@@ -12,7 +12,7 @@
  (synopsis "A collection of tools for generating, manipulating and - most of all - solving parity games")
  (description "A collection of tools for generating, manipulating and - most of all - solving parity games.")
  (depends
-   (ocaml (>= 4.8))
+   (ocaml (>= 4.12))
    dune
    (tcs-lib (>= 0.6))
    extlib

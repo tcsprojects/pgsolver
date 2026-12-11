@@ -20,10 +20,10 @@ Package Manager \texttt{opam}. Install it via any package manager for your syste
 \begin{center}
 \url{https://opam.ocaml.org/}
 \end{center}
-Then install an OCaml compiler (\pgsolver is tested with OCaml 5.1; the
-package requires at least 4.08) and the libraries \pgsolver depends on:
+Then install an OCaml compiler (\pgsolver requires at least OCaml 4.12 and
+is tested with OCaml 4.12, 5.1 and 5.5) and the libraries \pgsolver depends on:
 \begin{verbatim}
-    ~> opam switch create 5.1.1
+    ~> opam switch create 5.5.2
     ~> eval $(opam env)
     ~> opam install dune tcs-lib extlib ocaml-sat-solvers
 \end{verbatim}

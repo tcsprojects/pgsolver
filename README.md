@@ -21,7 +21,7 @@ From opam:
 opam install pgsolver
 ```
 
-From the sources (needs OCaml >= 5 and the opam packages listed in
+From the sources (needs OCaml >= 4.12 and the opam packages listed in
 `pgsolver.opam`, which `opam install . --deps-only` installs):
 ```
 dune build

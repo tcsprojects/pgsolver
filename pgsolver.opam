@@ -11,7 +11,7 @@ license: "BSD-3-clause"
 homepage: "https://github.com/tcsprojects/pgsolver"
 bug-reports: "https://github.com/tcsprojects/pgsolver/issues"
 depends: [
-  "ocaml" {>= "4.8"}
+  "ocaml" {>= "4.12"}
   "dune" {>= "3.18"}
   "tcs-lib" {>= "0.6"}
   "extlib"

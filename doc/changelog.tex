@@ -29,6 +29,10 @@ Changes incorporated into version 5.0:
      generator. \texttt{ns\_some} returns a fixed element; \texttt{ns\_random} returns a random one.
 \item[$\ast$] \texttt{pgsolver} and \texttt{generator} take the option \texttt{--seed} for reproducible runs.
 \item[$\ast$] A regression test suite (\texttt{dune test}) compares all solvers on random games.
+\item[$\ast$] Fixed \texttt{smallprog} and \texttt{succinctsmallprog}, which failed on games in which every priority is 0
+     when run without the universal optimisations, and \texttt{policyiter -sirr}, which did not terminate on games in
+     which player 0 owns no node.
+\item[$\ast \ast$] \pgsolver requires OCaml 4.12 or newer.
 \end{itemize}
 
 Changes incorporated into version 4.5:
@@ -39,7 +43,7 @@ Changes incorporated into version 4.5:
 
 Changes incorporated into version 4.4:
 \begin{itemize}
-\item[$\ast \ast \ast$] Build system changed from OASIS to dune; \pgsolver now requires OCaml 5.
+\item[$\ast \ast \ast$] Build system changed from OASIS to dune.
 \end{itemize}
 
 Changes incorporated into version 4.3:
