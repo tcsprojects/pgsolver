@@ -21,13 +21,18 @@ let improvement_policy_optimize_roundrobin game node_total_ordering (e, next) ol
 	done;
 	(strategy, (!e, next))
 	
+(* the first edge of player 0 after node v; (-1, -1) if player 0 has no
+   nodes (then there is nothing to improve, and the edge is never used) *)
 let improvement_policy_optimize_roundrobin_default_first_edge game v =
 	let n = pg_size game in
 	let i = ref ((v+1) mod n) in
-	while (pg_get_owner game !i = plr_Odd) do
-		i := (!i + 1) mod n
+	let k = ref 0 in
+	while !k < n && (pg_get_owner game !i = plr_Odd) do
+		i := (!i + 1) mod n;
+		incr k
 	done;
-	(!i, ns_some (pg_get_successors game !i))
+	if !k >= n then (-1, -1)
+	else (!i, ns_some (pg_get_successors game !i))
 
 let improvement_policy_optimize_roundrobin_default_next game (v,w) =
 	let tr = Array.of_list (ns_nodes (pg_get_successors game v)) in
@@ -42,7 +47,7 @@ let improvement_policy_optimize_roundrobin_ordering_next game (ordering, backtra
 	backtransform.(((TreeMap.find (v,w) ordering)+1) mod (Array.length backtransform))
 		
 let improvement_policy_optimize_roundrobin_ordering_first game (ordering, backtransform) =
-	backtransform.(0)
+	if Array.length backtransform = 0 then (-1, -1) else backtransform.(0)
 
 let improvement_policy_optimize_roundrobin_ordering_build game cmp =
 	let l = ref [] in

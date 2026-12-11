@@ -53,12 +53,15 @@ let random_game st size max_prio outdeg self_cycles =
      List.sort_uniq compare succs,
      Some (string_of_int i)))
 
-(* (seed, size, max_prio, outdeg, self_cycles) *)
+(* (seed, size, max_prio, outdeg, self_cycles); priorities are drawn from
+   0 .. max_prio - 1. The last three games have only priority 0, which made
+   smallprog and succinctsmallprog fail in 4.5 *)
 let profiles quick =
   let k = if quick then 40 else 150 in
   List.init k (fun i ->
     let size = 2 + i in
     (i, size, 2 + i mod (size + 1), 1 + i mod 4, i mod 3 <> 0))
+  @ List.init 3 (fun j -> (1000 + j, 2 + 3 * j, 1, 1 + j, j mod 2 = 1))
 
 let set_univ on =
   Univsolve.universal_solve_global_options := (fun gen_stat verb -> {

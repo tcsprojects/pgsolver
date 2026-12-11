@@ -316,7 +316,8 @@ let solve' game =
 
     (* compute some constants from the game *)
     let n = pg_size game in               (* number of vertices *)
-    let maxprio = pg_max_prio game in     (* number of priorities *)
+    (* at least 1: with only priority 0 the counters would have length 0 *)
+    let maxprio = max 1 (pg_max_prio game) in     (* number of priorities *)
     let d = maxprio + (maxprio mod 2) in  (* largest even number >= maxprio *)
     let l = ld n in                       (* maximal length of bitstrings *)
     let h = (d/2) in                      (* length of the counters *)

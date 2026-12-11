@@ -132,7 +132,9 @@ let solve' game =
 	(* let msg_plain = message in *)
 
 	let n = pg_size game in
-    let maxprio = pg_max_prio game in
+    (* at least 1: with only priority 0, the measures for player 0 would have
+       no entries and count as top, so player 1 would win everything *)
+    let maxprio = max 1 (pg_max_prio game) in
 	
 	let max_values = Array.make (maxprio + 1) (n + 1) in
 	let spmidx = Array.init n (fun _ -> Array.make (maxprio + 1) 0) in
