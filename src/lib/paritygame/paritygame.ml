@@ -466,7 +466,7 @@ let str_iter = Array.iteri
 let game_to_string game =
 	let n = pg_size game in
 	let b = Buffer.create (16 * n + 16) in
-	Buffer.add_string b ("parity " ^ string_of_int (n-1) ^ ";\n");
+	Buffer.add_string b ("parity " ^ string_of_int n ^ ";\n");
 	for i = 0 to n-1 do
 	  let (pr, pl, succs, _ , desc) = pg_get_node game i in
 	  if pr >= 0 && pl >= 0 && pl <= 1 then
@@ -485,7 +485,7 @@ let output_int c_out i = output_string c_out (string_of_int i);;
 let output_newline c_out = output_char c_out '\n';;
 let output_game c_out game =
 	let n = pg_size game in
-	output_string c_out ("parity " ^ string_of_int (n-1) ^ ";\n");
+	output_string c_out ("parity " ^ string_of_int n ^ ";\n");
 	for i = 0 to n - 1 do
 	  let (pr, pl, succs, _, desc) = pg_get_node game i in
 	  if pr >= 0 && pl >= 0 && pl <= 1 then (
@@ -510,7 +510,7 @@ let print_game = output_game stdout;;
 
 let print_solution_strategy_parsable sol strat =
 	let n = Array.length sol in
-	print_string ("paritysol " ^ string_of_int (n-1) ^ ";\n");
+	print_string ("paritysol " ^ string_of_int n ^ ";\n");
 	for i = 0 to n - 1 do
 		if sol.(i) >= 0 then (
             print_int i;

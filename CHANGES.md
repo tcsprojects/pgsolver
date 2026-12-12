@@ -73,6 +73,11 @@ Other changes:
 
 - The solver `viasat` is renamed to `smallprogsat` (short name `sps`,
   before `vs`), in line with `stratimprsat`.
+- Games are written with the number of nodes in the header (`parity n;`
+  for nodes 0 to n-1), as the manual has said since 4.0; before, the tools
+  wrote the largest node identifier. The same for the `paritysol` header of
+  solutions. The parser only uses the number as a hint, so files of either
+  kind are read correctly.
 - PGSolver requires OCaml 4.12 or newer; it is tested with 4.12, 4.14
   and 5.x.
 - `opam install pgsolver` and `dune install` install the programs

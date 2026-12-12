@@ -77,13 +77,15 @@ parity <n>;
 <node> <priority> <owner> <successor>,<successor>,... "<name>";
 ...
 ```
-- `n` is the number of nodes; nodes are numbered `0` to `n-1`.
+- `n` is the number of nodes; nodes are numbered `0` to `n-1`. The header
+  line is optional, and the parser only uses `n` as a hint for the size of
+  the game.
 - The owner is `0` (player 0, also called Even) or `1` (player 1, Odd).
 - Player 0 wins a play if the largest priority that occurs infinitely often
   is even, player 1 if it is odd.
 - The name is optional. Every node needs at least one successor.
-- An optional first line `start <node>;` names a start node for local
-  solving.
+- An optional line `start <node>;` after the header names a start node for
+  local solving.
 
 See the manual for the full syntax.
 

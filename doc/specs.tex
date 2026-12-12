@@ -5,13 +5,14 @@
 
 \pgsolver expects the parity game it should solve or display to be given in its own
 specification language. There, a parity game consists of an optional \emph{header line} and
-a list of \emph{node specifications}. The header line tells \pgsolver the highest
-occurring identifier in the game helping to speed up the parsing process. Each
+a list of \emph{node specifications}. The header line tells \pgsolver the number of nodes
+in the game, helping to speed up the parsing process. Each
 node specification contains an identifier of a node (a natural number), its priority, the
 player who owns the node, the list of its successors and, optionally, a symbolic
 name of the node. The format can easily be described in EBNF. 
 \begin{align*}
-\nonterminal{parity\_game} \enspace &::= \enspace [\terminal{parity} \enspace \nonterminal{identifier} \enspace \terminal{;}] \enspace \nonterminal{node\_spec}^+ \\[2mm]
+\nonterminal{parity\_game} \enspace &::= \enspace [\terminal{parity} \enspace \nonterminal{size} \enspace \terminal{;}] \enspace \nonterminal{node\_spec}^+ \\[2mm]
+\nonterminal{size} \enspace &::= \enspace \Nat \\[2mm]
 \nonterminal{node\_spec} \enspace &::= \enspace \nonterminal{identifier} \enspace
   \nonterminal{priority} \enspace \nonterminal{owner} \enspace \nonterminal{successors}
   \enspace [\nonterminal{name}] \enspace \terminal{;} \\[2mm]
@@ -27,13 +28,15 @@ There must be whitespace characters between the following pairs of tokens:
 \nonterminal{identifier} and \nonterminal{priority}, \nonterminal{priority} and \nonterminal{owner},
 \nonterminal{owner} and \nonterminal{identifier}.
 
-The \textit{identifier} -- in effect a natural number -- that is given at the beginning of
-the specification after the keyword \texttt{parity} allows more efficient parsing. It should be larger
-by at least one than the maximal identifier of a node in the game. If it is smaller, parsing will fail. 
-If it is bigger then parsing will be successful and solving should be possible as well, but internally 
-the game will be blown up with undefined nodes. For large games we recommend adding the 
-\texttt{parity}\ \nonterminal{identifier} at the beginning. Note that currently, the old format
-without the size specification is still supported but may be dropped in a future version of
+The \nonterminal{size} that is given at the beginning of the specification after the keyword
+\texttt{parity} should be the number of nodes in the game, i.e.\ one more than the largest identifier
+of a node if the identifiers are $0,1,\ldots,n-1$. All tools of \pgsolver write games in this way.
+The parser is forgiving, though: it only uses this number as a hint for the size of the game. If it is
+smaller than needed, the game is enlarged as the nodes are read. If it is bigger, then parsing and
+solving are still possible, but internally the game will be blown up with undefined nodes. Older
+versions of \pgsolver wrote the largest identifier instead of the number of nodes; such files can
+still be read. For large games we recommend adding the header at the beginning. Note that currently,
+the old format without the header is still supported but may be dropped in a future version of
 \pgsolver.
 
 In order to give a precise semantics to this syntax we introduce the following notation. Let
@@ -100,7 +103,7 @@ Otherwise it will terminate with an error message.
 \label{ex:examplegame}
 The parity game depicted in Fig.~\ref{fig:examplegame} can, for example, be specified as follows.
 \begin{verbatim}
-     parity 4;
+     parity 5;
      0 6 1 4,2 "Africa";
      4 5 1 0 "Antarctica";
      1 8 1 2,4,3 "America";
@@ -117,8 +120,9 @@ a node is stored, equals its identifier. This has two important and noteworthy c
 \item As noted above, using identifiers multiply leads to overriding of nodes. If the parity game
       contains more than one node specification with the same identifier then the \emph{last} node
       specification determines the properties of the node with that index.
-\item The size of the array that is allocated to store a parity game is always $n+1$ where $n$ is
-      the maximal identifier occurring in the game's specification. To avoid unnecessary waste of
+\item The size of the array that is allocated to store a parity game is the larger of the number
+      given in the header and $n+1$, where $n$ is the maximal identifier occurring in the game's
+      specification. To avoid unnecessary waste of
       space you should ensure that the nodes' identifiers in a parity game occupy a closed interval
       of the natural numbers of the form $\{0,1,2,\ldots,n\}$.
 \end{itemize}

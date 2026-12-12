@@ -43,6 +43,8 @@ the documentation up-to-date.
      which player 0 owns no node.
 \item[$\ast \ast$] \pgsolver requires OCaml 4.12 or newer.
 \item[$\ast \ast$] The solver \texttt{viasat} is renamed to \texttt{smallprogsat}.
+\item[$\ast \ast$] All tools write the number of nodes after the keyword \texttt{parity}, as announced in version 4.0;
+     before, they still wrote the largest identifier. The parser treats this number only as a hint.
 \end{itemize}
 
 \subsubsection{Version 4.5}
