@@ -1,3 +1,5 @@
+% !TEX root = main.tex
+
 \label{chp:devguide}
 
 The purpose of this chapter is to provide enough insight into the structure
@@ -53,7 +55,7 @@ A parity game is internally stored as an array of node definitions but this may 
 in favour of a more efficient implementation. There are also (abstract) data types for representing nodes, players,
 priorities, sets of nodes, strategies, solutions and solutions, which will be introduced in detail in the following.
 
-\subsection{Nodes}
+\subsubsection{Nodes}
 
 The type of a node in a paritygame is one of the few types that are not abstract. For sake of efficiency, a node is 
 simply an integer value:
@@ -68,7 +70,7 @@ There is currently only one function that is specific to nodes; it turns a node 
 \end{verbatim}
 
 
-\subsection{Sets of Nodes}
+\subsubsection{Sets of Nodes}
 
 Many algorithms manipulate sets of nodes, for instance they take the set of all nodes with highest priority etc. For 
 such purposes, \verb#paritygame.mli# provides an abstract data type and functions for storing and manipulating sets of nodes.
@@ -89,7 +91,7 @@ or deletes nodes from them using
 \end{verbatim}
 In the latter case \verb#ns_del v vs# returns vs if \verb#v# is not a member of \verb#vs#.
 
-Desctruction of node sets is implemented as 
+Destruction of node sets is implemented as 
 \begin{verbatim}
    val ns_nodes   : nodeset -> node list
 \end{verbatim}
@@ -130,7 +132,7 @@ that behave as one would expect. Note that there is no control over the order in
 or \verb#ns_fold f x vs#; hence for a uniquely determined result the function \verb#f# should be independent of that order. 
 
 
-\subsection{Players and Priorities}
+\subsubsection{Players and Priorities}
 
 There are two types representing players and priorities.
 \begin{verbatim}
@@ -139,7 +141,7 @@ There are two types representing players and priorities.
 \end{verbatim}
 Players are abstract but priorities are just integers. Only non-negative integers should be used as priorities.
 
-There are constants defining the two players of a parity game. Some algorithms may have to defer the decisio about who wins which node in a game;
+There are constants defining the two players of a parity game. Some algorithms may have to defer the decision about who wins which node in a game;
 for such cases there is also a constant representing an undefined player. At last, there is a function which can be used to obtain a random player
 with even distribution between \verb#plr_Even# and \verb#plr_Odd#.
 \begin{verbatim} 
@@ -184,8 +186,9 @@ There are three ways for creating a fresh parity game.
 \begin{verbatim}
    val pg_create : int -> paritygame
    val pg_init   : int -> 
-                   (node -> (priority * player * node list * string option)) -> 
-                   paritygame
+                   (node -> 
+                    (priority * player * node list * string option)) -> 
+                      paritygame
    val pg_copy   : paritygame -> paritygame
 \end{verbatim}
 The former two expect the number of nodes of the game as a parameter. In case of \verb#pg_create#, the resulting game has no edges, the owner of each node
@@ -253,8 +256,9 @@ can be done using
 Finally, there are iterator functions for parity games that traverse through all defined nodes, resp.\ all existing edges.
 \begin{verbatim}
   val pg_iterate      : (node -> 
-                         (priority * player * nodeset * nodeset * string option) -> 
-                         unit) -> paritygame -> unit
+                         (priority * player * nodeset * nodeset * 
+                          string option) -> 
+                           unit) -> paritygame -> unit
   val pg_edge_iterate : (node -> node -> unit) -> paritygame -> unit
 \end{verbatim}
 
@@ -285,20 +289,14 @@ bounds.
 We will exemplarily describe how to implement and integrate a new algorithm that solves parity games. There
 is more than one way to do so but there is a unique easiest way which we will follow here.
 
-Suppose you have finally come up with a deterministic polynomial time algorithm. Surely this cannot miss in
-the \pgsolver library. It is also quite probable that the algorithm is complex -- for otherwise someone
-else would have found it before. Therefore you cannot wait for us to implement it. By the time we have
-understood all the algorithm's subtleties our programming skills will have bitten the dust. In that case you
-better do it yourself.
-
 Find an expressive name for your algorithm that will be used to create a module and also later a command-line
-parameter for the \texttt{pgsolver} program. Say \emph{Deterministic Polynomial Time Solver} was a good name.
+parameter for the \texttt{pgsolver} program. Here we refer to it generically as \emph{My Solver}.
 Then create two files in the \texttt{src/lib/solvers} subdirectory, for example called
 \begin{verbatim}
-detpoly.ml
-detpoly.mli
+mysolver.ml
+mysolver.mli
 \end{verbatim}
-The signature file \texttt{detpoly.mli} must look like this.
+The signature file \texttt{mysolver.mli} should look like this.
 \begin{verbatim}
 val solve : Paritygame.paritygame ->
               Paritygame.solution * Paritygame.strategy
@@ -307,7 +305,7 @@ The name of the function is actually irrelevant, but calling it \texttt{solve} i
 is mandatory though. It must take a parity game and return a pair of a solution and a strategy using the
 data types described above.
 
-Now sit down and hack the code for the implementation of your solver into the file \texttt{detpoly.ml}. In the
+Now build the code for the implementation of your solver into the file \texttt{mysolver.ml}. In the
 simplest form this will look like
 \begin{verbatim}
 open Paritygame ;;
@@ -318,7 +316,7 @@ receive the parity game from the input. Hence, this does not automatically make 
 described in Sect.~\ref{sec:universal}. This is because one cannot guarantee that the universal optimisations
 compression, SCC decomposition and solving of special cases speed up \emph{any} solver.
 
-If your algorithm turns out to be that quick you might not want the universal optimisations in which case you
+If your algorithm turns out to be very fast you might not want the universal optimisations in which case you
 can skip the following description of how to employ the universal solver with your new algorithm as a backend
 and continue with the next section.
 
@@ -329,7 +327,7 @@ a different name. For instance, create a function
 \begin{verbatim}
 let my_solver game = ...
 \end{verbatim}
-in \texttt{detpoly.ml} that contains the implementation of your solver. This may now assume that the argument
+in \texttt{mysolver.ml} that contains the implementation of your solver. This may now assume that the argument
 \texttt{game} consists of a single SCC only such that the priorities of at least two nodes have different
 parities and it is not just one player who has real choices in all the nodes in this game.
 
@@ -351,19 +349,19 @@ of \verb#my_solver# recursively in order to have the universal optimisations don
 Continuing with the example of the previous section we assume that you have implemented a solver in the file
 \texttt{src/lib/solvers/detpoly.ml}. In particular, this file contains a function \texttt{solve} of type
 \texttt{Paritygame.paritygame -> Paritygame.solution * Paritygame.strategy} which is declared in
-\texttt{src/lib/solvers/detpoly.mli}.
+\texttt{src/lib/solvers/mysolver.mli}.
 
 At last, you have to integrate your algorithm into the program so that it can be used through the
-\texttt{pgsolver} program when given a certain command-line option. This could not be an easier.
+\texttt{pgsolver} program when given a certain command-line option. This could not be any easier.
 
-Add to your file \texttt{detpoly.ml} the following code after your \texttt{solve} function.
+Add to your file \texttt{mysolver.ml} the following code after your \texttt{solve} function.
 \begin{verbatim}
 let register _ =
     Solverregistry.register_solver
           solve
-          "detpoly"
-          "dp"
-          "use the brand-new deterministic polytime algorithm"
+          "mysolver"
+          "ms"
+          "use my solving algorithm"
 \end{verbatim}
 
 The function \texttt{register\_solver} from the module \texttt{solvers.ml} does everything for you. You
@@ -381,14 +379,14 @@ simply have to give it four arguments.
       when given any of the the command-line parameters derived from the second or third argument.
 \end{itemize}
 
-Also, add to your file \texttt{detpoly.mli} the following code:
+Also, add to your file \texttt{mysolver.mli} the following code:
 \begin{verbatim}
 val register: unit -> unit
 \end{verbatim}
 
 Finally, add to file \texttt{src/lib/paritygame/solvers.ml}:
 \begin{verbatim}
-    Detpoly.register ();
+    Mysolver.register ();
 \end{verbatim}
 
 After \texttt{dune build}, calling \texttt{dune exec pgsolver -- --help} should result in output containing the following
@@ -397,10 +395,10 @@ lines.
 Options are
   ...
   --globallysolve, -global <solver>
-     solves globally, valid solvers are ... detpoly ...
+     solves globally, valid solvers are ... mysolver ...
   ...
 \end{verbatim}
-Finally, calling \texttt{dune exec pgsolver -- -global detpoly} will solve a parity game using your algorithm.
+Finally, calling \texttt{dune exec pgsolver -- -global mysolver} will solve a parity game using your algorithm.
 
 
 
@@ -414,7 +412,7 @@ the subdirectory \texttt{src}, i.e.\ when we speak about module \texttt{Basics} 
 directory for example then this can be found in the file \texttt{src/lib/paritygame/basics.ml}.
 
 %\paragraph{Basics Module}
-\subsection{The {\ttfamily Basics} Module}
+\subsubsection{The {\ttfamily Basics} Module}
 
 The main function in this module in the subdirectory \texttt{pgsolver} is used for producing output 
 messages to \texttt{STDOUT} during a run of \pgsolver depending on the configured verbosity level.
@@ -436,7 +434,7 @@ Predefined verbosity level constant for debug output (3).
 \end{description}
 
 
-\subsection{The {\ttfamily Paritygame} Module}
+\subsubsection{The {\ttfamily Paritygame} Module}
 
 In addition to the basic functions for creating, accessing and manipulating parity games that have been described in
 Section~\ref{sec:paritygamesmodule} already, this module in the \texttt{paritygame} subdirectory contains more useful 
@@ -498,7 +496,7 @@ are added to \verb+strategy+.
 \end{description}
 
 
-\subsection{The {\ttfamily Univsolve} Module}
+\subsubsection{The {\ttfamily Univsolve} Module}
 
 This module in the \texttt{paritygame} subdirectory contains the universal solver and some possibly helpful functions
 for the universal solving process:
@@ -552,7 +550,7 @@ at the end.
 
 \section{Creating New Benchmarks}
 
-\subsection{The Functor \texttt{Build}}
+\subsubsection{The Functor \texttt{Build}}
 The creation of new families of parity games, for example as new benchmarks, is eased by the functor \texttt{Build} in
 \texttt{paritygame.mli}. It automates the creation of the necessary data structures for a parity game and allows the
 user to specify such a game freely, using their own data types for nodes. In order to do so, one has to implement the
@@ -603,7 +601,7 @@ Examples of how to use the functor \verb#Build# for conveniently building parity
 \texttt{generators}-subdirectory, for example in the benchmark modules \texttt{towersofhanoi}, \texttt{elevatorverification},
 \texttt{jurdzinskigame}, \texttt{langincl}, etc.
 
-\subsection{Registering New Generators}
+\subsubsection{Registering New Generators}
 
 The modules for benchmarks typically only provide a function that creates a parity game as a value of type \verb#paritygame#.
 They do not call the functions themselves, nor are they concerned with where the resulting parity games are being used.

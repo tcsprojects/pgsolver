@@ -76,7 +76,7 @@ the resulting game equal those of the original game.
 \begin{example}
 Take the following game and suppose it is stored in a file called \verb#test.gm#.
 \begin{verbatim}
-    ~/pgsolver> cat/test.gm
+    ~/pgsolver> cat test.gm
     parity 12;
     0 1 0 5;
     2 1 0 7;
@@ -94,10 +94,10 @@ to reassign priorities just keeping parities and the order inbetween them. This 
 following game:
 \begin{verbatim}
     ~/pgsolver> cat test.gm | pgsolver-compressor -pr -pp
-    parity 11;
+    parity 12;
     0 0 0 5;
     2 0 0 7;
-    4 0 1 5,0;
+    4 0 1 0,5;
     5 0 0 4,6,9;
     6 0 1 2,5,7;
     7 0 0 6,7;
@@ -108,8 +108,7 @@ following game:
 \end{verbatim}
 It is also possible to compress the original game's identifier space eliminating unused node identifiers.
 \begin{verbatim}
-    ~/pgsolver> pgsolver-generator -gen jurdzinskigame 1 2 | 
-    pgsolver-compressor --nodes
+    ~/pgsolver> pgsolver-compressor --nodes test.gm
     parity 10;
     0 1 0 3;
     1 1 0 5;
@@ -158,7 +157,7 @@ understood command-line parameters are:
     never assigns the same priority to nodes that had different priorities before, even if there is
     no other priority occurring inbetween and both priorities in question are of the same parity.
 
-\item[{\ttfamily --wholegame}] \enspace or {\ttfamily -pp} \\
+\item[{\ttfamily --wholegame}] \enspace or {\ttfamily -wg} \\
     The compression of priorities is usually done independently for each SCC of the game graph.
     This switch causes the graph's SCC decomposition to be ignored. This will in general result
     in a worse compression rate.
@@ -166,9 +165,6 @@ understood command-line parameters are:
 \item[{\ttfamily --nodes}] \enspace or {\ttfamily -no} \\
     Performs a compression of the space of identifiers of a parity game, resulting in a possible
     down-shift of identifiers.
-
-\item[{\ttfamily --minmaxswap}] \enspace or {\ttfamily -mm} \\
-    Transforms a min-parity game into a max-parity one and vice versa.
 \end{description}
 
 
@@ -277,7 +273,7 @@ and returns the transformed game on \texttt{stdout}. The currently understood co
 \item[{\ttfamily --alternating}] \enspace or {\ttfamily -al} \\
    Perform a choice-alternation transformation on the given parity game.
 
- \item[{\ttfamily --singlescc}] \enspace or {\ttfamily -scc} \\
+ \item[{\ttfamily --singlescc}] \enspace or {\ttfamily -ss} \\
    Perform a simple transformation that results in a single-scc-parity game. The winning sets and
    strategies of the original game and the transformed game match.
 
@@ -306,6 +302,9 @@ and returns the transformed game on \texttt{stdout}. The currently understood co
 
 \item[{\ttfamily --antiprioritycompactation}] \enspace or {\ttfamily -ap} \\
    Adds additional nodes that prohibits any priority compactation.
+
+\item[{\ttfamily --minmaxswap}] \enspace or {\ttfamily -mm} \\
+   Transforms a min-parity game into a max-parity one and vice versa.
 \end{description}
 
 Note that the command-line parameters that are specified are carried out in the same ordering as they
