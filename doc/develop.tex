@@ -53,7 +53,7 @@ src/lib/paritygame/paritygame.mli
 contains the definition of parity games as an abstract data structure.
 A parity game is internally stored as an array of node definitions but this may or may not change in the future
 in favour of a more efficient implementation. There are also (abstract) data types for representing nodes, players,
-priorities, sets of nodes, strategies, solutions and solutions, which will be introduced in detail in the following.
+priorities, sets of nodes, solutions and strategies, which will be introduced in detail in the following.
 
 \subsubsection{Nodes}
 
@@ -62,7 +62,7 @@ simply an integer value:
 \begin{verbatim}
    type node = int
 \end{verbatim}
-Beware that the type node may become abstract in the future, so try to avoid to arithmetic etc.\ on nodes. 
+Beware that the type node may become abstract in the future, so try to avoid doing arithmetic etc.\ on nodes. 
 
 There is currently only one function that is specific to nodes; it turns a node into a string for output purposes.
 \begin{verbatim}
@@ -77,8 +77,8 @@ such purposes, \verb#paritygame.mli# provides an abstract data type and function
 \begin{verbatim}
    type nodeset
 \end{verbatim}
-Currently, this type is implemented as a simple ordered list without duplicates. The functions for creation and manipulation
-follow the standard \verb#Set# interface. Use
+Currently, this type is implemented as a sorted array of nodes without duplicates, or as a balanced tree when a set
+is built up by repeatedly adding nodes. The functions for creation and manipulation follow the standard \verb#Set# interface. Use
 \begin{verbatim}
    val ns_empty   : nodeset
    val ns_make    : node list -> nodeset
@@ -107,12 +107,13 @@ There are more general tests, for instance if a node set includes some node with
    val ns_exists  : (node -> bool) -> nodeset -> bool			
    val ns_forall  : (node -> bool) -> nodeset -> bool			
 \end{verbatim}
-It is possible to extract nodes from a node set, either some with a particular property (\verb#ns_find#) or a random one (\verb#ns_some#)
-or the first, resp.\ last in some canonical order (\verb#ns_first#, \verb#ns_last#), or the one that is maximal w.r.t.\ a total order
-(\verb#ns_max#).
+It is possible to extract nodes from a node set, either one with a particular property (\verb#ns_find#), or some element
+(\verb#ns_some#, which always returns the same element of a given set), or a random one (\verb#ns_random#), or the least,
+resp.\ greatest node (\verb#ns_first#, \verb#ns_last#), or the one that is maximal w.r.t.\ a total order (\verb#ns_max#).
 \begin{verbatim} 
    val ns_find    : (node -> bool) -> nodeset -> node
    val ns_some    : nodeset -> node
+   val ns_random  : nodeset -> node
    val ns_first   : nodeset -> node
    val ns_last    : nodeset -> node
    val ns_max     : nodeset -> (node -> node -> bool) -> node
@@ -136,10 +137,11 @@ or \verb#ns_fold f x vs#; hence for a uniquely determined result the function \v
 
 There are two types representing players and priorities.
 \begin{verbatim}
-   type player 
+   type player = private int
    type priority = int
 \end{verbatim}
-Players are abstract but priorities are just integers. Only non-negative integers should be used as priorities.
+Players are a private type, i.e.\ they can be compared like integers but only be created through the functions
+below, whereas priorities are just integers. Only non-negative integers should be used as priorities.
 
 There are constants defining the two players of a parity game. Some algorithms may have to defer the decision about who wins which node in a game;
 for such cases there is also a constant representing an undefined player. At last, there is a function which can be used to obtain a random player
@@ -210,7 +212,7 @@ It is possible to search for the node name (as an integer, resp.\ value of type 
 \end{verbatim}
 There are two function for finding nodes according to their priorities.
 \begin{verbatim}
-   val pg_prio_nodes              : paritygame -> priority -> node list
+   val pg_prio_nodes              : paritygame -> priority -> nodeset
    val pg_get_selected_priorities : paritygame -> 
                                     (priority -> bool) -> 
                                     priority list
@@ -226,18 +228,18 @@ edge between two nodes.
    val pg_set_desc'    : paritygame -> node -> string -> unit
    val pg_add_edge     : paritygame -> node -> node -> unit
 \end{verbatim}
-It is also possible to delete a set of nodes given as a list, or to remove a single edge or a set of edges, given as a list of node pairs. These
+It is also possible to delete a set of nodes, or to remove a single edge or a set of edges, given as a list of node pairs. These
 deletions also work inplace.
 \begin{verbatim}
-   val pg_remove_nodes : paritygame -> node list -> unit
+   val pg_remove_nodes : paritygame -> nodeset -> unit
    val pg_del_edge     : paritygame -> node -> node -> unit
    val pg_remove_edges : paritygame -> (node * node) list -> unit
 \end{verbatim}
 Note that using any of these can result in a game in which a node has no successor anymore. Deleting undefined nodes or non-existing edges results
 in no change.
 
-Some structural information about a parity game can be obtained, namely the size (i.e.\ number of nodes), the number of edges, or the index (i.e.\ number
-of different priorities). 
+Some structural information about a parity game can be obtained, namely the size (i.e.\ number of nodes), the number of edges, or the index
+(i.e.\ the greatest minus the least priority plus one, an upper bound on the number of different priorities). 
 \begin{verbatim}
    val pg_size	         : paritygame -> int
    val pg_node_count     : paritygame -> int
@@ -327,13 +329,16 @@ a different name. For instance, create a function
 \begin{verbatim}
 let my_solver game = ...
 \end{verbatim}
-in \texttt{mysolver.ml} that contains the implementation of your solver. This may now assume that the argument
-\texttt{game} consists of a single SCC only such that the priorities of at least two nodes have different
-parities and it is not just one player who has real choices in all the nodes in this game.
+in \texttt{mysolver.ml} that contains the implementation of your solver. Unless the user switches off the
+SCC decomposition or the detection of special cases, it may now assume that the argument \texttt{game}
+consists of a single proper SCC only such that the priorities of at least two nodes have different
+parities and both players have real choices. It need not solve the whole game: it may leave nodes
+unsolved (\verb#plr_undef#) as long as it solves at least one node; the universal solver then solves the
+rest of the game, cf.\ Sect.~\ref{sec:universal}.
 
-Now all you have to do is to make sure that the \texttt{solve}-function declared in \texttt{detpoly.mli}
-calls the universal solver using your solver as a backend. This is easily done, \texttt{detpoly.ml} should
-look like this.
+Now all you have to do is to make sure that the function \texttt{solve} declared in
+\texttt{mysolver.mli} calls the universal solver using your solver as a backend. This is easily done: the file
+\texttt{mysolver.ml} should look like this.
 \begin{verbatim}
 let solve = Univsolve.universal_solve
              (Univsolve.universal_solve_init_options_verbose
@@ -347,7 +352,7 @@ of \verb#my_solver# recursively in order to have the universal optimisations don
 \section{Integrating the New Solver}
 
 Continuing with the example of the previous section we assume that you have implemented a solver in the file
-\texttt{src/lib/solvers/detpoly.ml}. In particular, this file contains a function \texttt{solve} of type
+\texttt{src/lib/solvers/mysolver.ml}. In particular, this file contains a function \texttt{solve} of type
 \texttt{Paritygame.paritygame -> Paritygame.solution * Paritygame.strategy} which is declared in
 \texttt{src/lib/solvers/mysolver.mli}.
 
@@ -364,19 +369,19 @@ let register _ =
           "use my solving algorithm"
 \end{verbatim}
 
-The function \texttt{register\_solver} from the module \texttt{solvers.ml} does everything for you. You
+The function \texttt{register\_solver} from the module \texttt{Solverregistry} does everything for you. You
 simply have to give it four arguments.
 \begin{itemize}
 \item The first one, here \texttt{solve} is the function of the type described above that implements
       your algorithm.
-\item The second one is a string which should contain a concise but reasonably expressive synonym for your
-      algorithm. It must not contain white spaces because it will be prefixed by two dashes ``\texttt{--}''
-      and used as a command-line parameter that tells \pgsolver to use your algorithm.
-\item The third one is a string which contains an even shorter synonym for your algorithm. It will be
-      prefixed by a single dash symbol ``\texttt{-}'' and used as a command-line parameter for \texttt{pgsolver}
-      with the same effect.
-\item The fourth argument is again a string which contains a description of what \pgsolver does
-      when given any of the the command-line parameters derived from the second or third argument.
+\item The second one is a string which should contain a concise but reasonably expressive name for your
+      algorithm. It must not contain white spaces because it is used on the command line, e.g.\
+      \texttt{pgsolver -global mysolver}.
+\item The third one is a string which contains an even shorter name for your algorithm. Together with the
+      second one, prefixed by ``\texttt{-}'' resp.\ ``\texttt{--}'', it selects the solver in
+      \texttt{pgsolver-benchmark}.
+\item The fourth argument is again a string which contains a short description of the algorithm, used in
+      help texts.
 \end{itemize}
 
 Also, add to your file \texttt{mysolver.mli} the following code:
@@ -414,7 +419,7 @@ directory for example then this can be found in the file \texttt{src/lib/parityg
 %\paragraph{Basics Module}
 \subsubsection{The {\ttfamily Basics} Module}
 
-The main function in this module in the subdirectory \texttt{pgsolver} is used for producing output 
+The main function in this module in the subdirectory \texttt{paritygame} is used for producing output 
 messages to \texttt{STDOUT} during a run of \pgsolver depending on the configured verbosity level.
 
 \begin{description}
@@ -454,11 +459,12 @@ Calling \verb+pg_min_prio game+ returns the least priority occurring in the \ver
 \item \verb+val pg_max_prio_for : paritygame -> player -> priority+ \ \\
 Calling \verb+pg_max_prio_for game player+ returns the greatest reward for \verb+player+ occurring in the \verb+game+.
 
-\item \verb+val collect_max_prio_nodes : paritygame -> node list+ \ \\
+\item \verb+val collect_max_prio_nodes : paritygame -> nodeset+ \ \\
 Calling \verb+collect_max_prio_nodes game+ returns all nodes with greatest priority.
 
-\item \verb+val subgame_by_list : paritygame -> node list -> paritygame+ \ \\
-Calling \verb+subgame_by_list game nodes+ returns a compressed subgame induced and ordered by the \verb+nodes+-list
+\item \verb+val subgame_by_list : paritygame -> nodeset -> paritygame+ \ \\
+Calling \verb+subgame_by_list game nodes+ returns the subgame induced by \verb+nodes+, with the nodes renumbered
+$0,1,\ldots$ in increasing order.
 
 \item \verb+val merge_strategies_inplace : strategy -> strategy -> unit+ \ \\
 Calling \verb+merge_strategies_inplace strat1 strat2+ adds all strategy decisions from \verb+strat2+ to
@@ -473,23 +479,23 @@ Throws an \verb+Unmergable+-Exception if the intersection of the domains of both
 \item
 \begin{verbatim}
 val strongly_connected_components: paritygame ->
-                                      (node list array *
+                                      (nodeset array *
                                        scc array *
                                        scc list array *
                                        scc list)
 \end{verbatim}
 Calling \verb+strongly_connected_components game+ decomposes the \verb+game+ into its SCCs. It returns a tuple
-\verb+(sccs, sccindex, topology, roots)+ where \verb+sccs+ is an array mapping each SCC to its list of nodes,
+\verb+(sccs, sccindex, topology, roots)+ where \verb+sccs+ is an array mapping each SCC to its set of nodes,
 \verb+sccindex+ is an array mapping each node to its SCC (represented by an integer value), \verb+topology+ is an
-array mapping each SCC to the list of its immediate successing SCCs and \verb+roots+ is the list of SCC having no
-predecessing SCCs. The type \verb#scc# is (currently) just a synonym for \verb#int#. 
+array mapping each SCC to the list of its immediate successor SCCs, and \verb+roots+ is the list of SCCs
+without predecessor SCCs. The type \verb#scc# is (currently) just a synonym for \verb#int#. 
 
 \item
 \begin{verbatim}
 val attr_closure_inplace: paritygame -> strategy ->
-                          player -> node list -> node list
+                          player -> nodeset -> nodeset
 \end{verbatim}
-Calling \verb+attr_closure_inplace game strategy player region returns+ the attractor for the given \verb+player+
+Calling \verb+attr_closure_inplace game strategy player region+ returns the attractor for the given \verb+player+
 and \verb+region+. Additionally all necessary strategy decisions for \verb+player+ leading into the \verb+region+
 are added to \verb+strategy+.
 
@@ -509,7 +515,7 @@ val universal_solve :
   universal_solve_options -> (paritygame -> solution * strategy) ->
       paritygame -> solution * strategy
 \end{verbatim}
-Calling \verb+universal_solve verbosity solver game+ starts the universal solving process using \verb+solver+ as a
+Calling \verb+universal_solve options solver game+ starts the universal solving process using \verb+solver+ as a
 backend. It returns the solved game as a pair of \verb+solution+ and \verb+strategy+.
 
 \item
@@ -519,7 +525,7 @@ val universal_solve_by_player_solver :
       (paritygame -> player -> solution * strategy) ->
       paritygame -> solution * strategy
 \end{verbatim}
-Calling \verb+universal_solve_by_player_solver verbosity player_solver game+ \linebreak starts the universal
+Calling \verb+universal_solve_by_player_solver options player_solver game+ \linebreak starts the universal
 solving process using \verb+player_solver+ as a backend. Instead of a solver backend that solves arbitrary SCCs
 \verb+player_solver+ is supposed to solve an SCC w.r.t.\ a given player, for instance if \verb+player_solver scc plr_Even+
 is called, the backend is supposed to determine whether a node is won by player $0$ (return \verb#plr_Even# for this node) or
@@ -545,8 +551,10 @@ Calling \verb+compute_winning_nodes verbosity game strategy player+ considers \l
 the \verb+strategy+ decisions for \verb+player+; the strategy is assumed to be total w.r.t.\ \verb+player+. It
 returns the list of nodes \verb+player+ wins on the game following \verb+strategy+.
 \end{description}
-In all these cases the argument \verb+verbosity+ is used to determine whether or not statistics should be printed
-at the end.
+The argument \verb+options+ configures the universal optimisations (Sect.~\ref{sec:universal}) and the
+output of statistics; the expression used in the example in the previous section gives the options
+selected on the command line. The argument \verb+verbosity+ determines whether or not
+statistics are printed at the end.
 
 \section{Creating New Benchmarks}
 
@@ -598,7 +606,7 @@ The total order given by \verb#compare# is needed to store the nodes of the game
 tree where they are implicitly converted into values of type \verb#node#.
 
 Examples of how to use the functor \verb#Build# for conveniently building parity games on-the-fly can be found in the
-\texttt{generators}-subdirectory, for example in the benchmark modules \texttt{towersofhanoi}, \texttt{elevatorverification},
+\texttt{generators}-subdirectory, for example in the benchmark modules \texttt{towersofhanoi}, \texttt{elevators},
 \texttt{jurdzinskigame}, \texttt{langincl}, etc.
 
 \subsubsection{Registering New Generators}
@@ -618,7 +626,7 @@ need to be created once before they can be solved, without the need to print and
    val register_generator: (string array -> paritygame) 
                            -> string -> string -> unit
 \end{verbatim}
-in the \texttt{generators} module in the subdirectory \texttt{paritygame}. It takes as first argument a function which 
+in the module \texttt{Generatorregistry} in the subdirectory \texttt{paritygame}. It takes as first argument a function which 
 produces a parity game according to an array of strings which are the command-line parameters given to the generator. The
 two other arguments of type \verb#string# are a short (i.e.\ not containing white spaces) description of the benchmark,
 used to identify this when telling \pgsolver which benchmark to use, and a long description used for instance in the help
@@ -630,14 +638,20 @@ To integrate your benchmarks fully, create a function \verb#my_generator# of typ
 \end{verbatim}
 that returns a parity game in accordance to a parameter array (for instance conveniently using the functor \verb#Build#).
 
-Also, register your generator in \texttt{src/lib/paritygame/generators.ml} by including
-code of the form
+Like a solver, the generator is registered by a function in its own module, say \texttt{mygen.ml}:
 \begin{verbatim}
-   let _ = Generators.register_generator my_generator 
-                                         "mygen" 
-                                         "My own benchmark generator"
+   let register _ =
+       Generatorregistry.register_generator my_generator 
+                                            "mygen" 
+                                            "My own benchmark generator"
 \end{verbatim}
-Say its name is \verb#mygenerator#.
+with \verb#val register: unit -> unit# in \texttt{mygen.mli}. This function is called
+in the file \texttt{generators.ml} in \texttt{src/lib/paritygame} by adding
+\begin{verbatim}
+    Mygen.register ();
+\end{verbatim}
+Then \texttt{pgsolver-generator -gen mygen} \nonterminal{args} prints a game of the new family, and
+\texttt{pgsolver -gen mygen "}\nonterminal{args}\texttt{"} creates and solves it directly.
 
 
 
