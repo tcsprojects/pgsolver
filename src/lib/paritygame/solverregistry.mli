@@ -6,6 +6,10 @@ val register_solver_factory: global_solver_factory -> string -> string -> string
 
 val register_solver: global_solver -> string -> string -> string -> unit
 
+(* [register_solver_alias alias identifier] makes the solver [identifier]
+   also available under the old name [alias], which is not listed *)
+val register_solver_alias: string -> string -> unit
+
 val mem_solver: string -> bool
 
 val find_solver: string -> global_solver_factory * string * string

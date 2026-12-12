@@ -36,7 +36,7 @@ let solvers = [
   ("priopromrecuniv", [||], 150);
   ("priopromuniv", [||], 150);
   ("satsolve", [||], 8);
-  ("viasat", [||], 8);
+  ("smallprogsat", [||], 8);
   ("stratimprsat", [||], 8);
 ] @ List.map (fun a -> ("policyiter", [| a |], 50))
   [ "-sirr"; "-slre"; "-slrb"; "-slbi"; "-sh"; "-sf"; "-sb"; "-sa";

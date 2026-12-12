@@ -145,7 +145,7 @@ open OrderedList ;;
 
 let solve' game =
 
-  let msg_tagged v = message_autotagged v (fun _ -> "VIASAT") in
+  let msg_tagged v = message_autotagged v (fun _ -> "SMALLPROGSAT") in
   let msg_plain = message in
 
 
@@ -316,7 +316,7 @@ let solve' game =
 	      let get_fun = if winner = 0 then getTEVar else getTAVar in
 	      let y = try
 		  ns_find (fun w -> let j = get_fun (v,w) in solver#get_assignment j) succs
-                with _ -> failwith "[Viasat] Fatal error: node belonging to strategy has no successor within that strategy!!!"
+                with _ -> failwith "[Smallprogsat] Fatal error: node belonging to strategy has no successor within that strategy!!!"
 	      in
 	      message 3 (fun _ -> (string_of_int y) ^ "\n");
 	      solution.(v) <- if winner=0 then plr_Even else plr_Odd;
@@ -329,5 +329,7 @@ let solve' game =
 let solve game = universal_solve (universal_solve_init_options_verbose !universal_solve_global_options) solve' game;;
   
 
-let register _ = Solverregistry.register_solver solve "viasat" "vs" "use the small progress measure enc. for prop. logic and a reduction to SAT";;
+let register _ =
+  Solverregistry.register_solver solve "smallprogsat" "sps" "use the small progress measure enc. for prop. logic and a reduction to SAT";
+  Solverregistry.register_solver_alias "viasat" "smallprogsat";;
 

@@ -71,6 +71,8 @@ Bug fixes (all present in 4.5):
 
 Other changes:
 
+- The solver `viasat` is renamed to `smallprogsat` (short name `sps`,
+  before `vs`), in line with `stratimprsat`.
 - PGSolver requires OCaml 4.12 or newer; it is tested with 4.12, 4.14
   and 5.x.
 - `opam install pgsolver` and `dune install` install the programs
