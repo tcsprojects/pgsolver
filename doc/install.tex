@@ -1,3 +1,5 @@
+% !TEX root = main.tex
+
 \section{Installation Guide}\label{sec:install}
 
 \subsection{Obtaining the Relevant Parts}
@@ -21,7 +23,7 @@ Package Manager \texttt{opam}. Install it via any package manager for your syste
 \url{https://opam.ocaml.org/}
 \end{center}
 Then install an OCaml compiler (\pgsolver requires at least OCaml 4.12 and
-is tested with OCaml 4.12, 5.1 and 5.5) and the libraries \pgsolver depends on:
+is tested with OCaml 4.12, 5.1 and 5.5, we obviously recommend using the most recent one) and the libraries \pgsolver depends on:
 \begin{verbatim}
     ~> opam switch create 5.5.2
     ~> eval $(opam env)
@@ -49,7 +51,7 @@ To install the programs, type
 This installs \texttt{pgsolver} and the tools \texttt{pgsolver-generator},
 \texttt{pgsolver-stratimprgen}, \texttt{pgsolver-transformer},
 \texttt{pgsolver-obfuscator}, \texttt{pgsolver-compressor},
-\texttt{pgsolver-combine} and \texttt{pgsolver-benchmark} into the \texttt{bin}
+\texttt{pgsolver-}\linebreak\texttt{combine} and \texttt{pgsolver-benchmark} into the \texttt{bin}
 directory of the current opam switch; \texttt{opam install pgsolver} does the
 same for the released package. The examples in this manual call the programs by
 these names. Without installing, run them with \texttt{dune exec}, e.g.\

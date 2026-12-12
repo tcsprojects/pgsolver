@@ -1,3 +1,5 @@
+% !TEX root = main.tex
+
 \section{Specifying Parity Games}
 \label{sec:specs}
 
@@ -26,10 +28,10 @@ There must be whitespace characters between the following pairs of tokens:
 \nonterminal{owner} and \nonterminal{identifier}.
 
 The \textit{identifier} -- in effect a natural number -- that is given at the beginning of
-the specification after the keyword \texttt{parity} allows more efficient parsing. It should be the
-maximal identifier of a node in the game. If it is smaller, parsing will fail. If it is bigger
-then parsing will be successful and solving should be possible as well, but internally the game
-will be blown up with undefined nodes. For large games we recommend adding the 
+the specification after the keyword \texttt{parity} allows more efficient parsing. It should be larger
+by at least one than the maximal identifier of a node in the game. If it is smaller, parsing will fail. 
+If it is bigger then parsing will be successful and solving should be possible as well, but internally 
+the game will be blown up with undefined nodes. For large games we recommend adding the 
 \texttt{parity}\ \nonterminal{identifier} at the beginning. Note that currently, the old format
 without the size specification is still supported but may be dropped in a future version of
 \pgsolver.
@@ -56,7 +58,7 @@ Let $\epsilon$ denote the empty list of node specifications.
 \sem{l\, (\mathtt{v\, p\, i\, s\, n;})} \enspace &:= \enspace \sem{l} + (v,p,i,s) \\
 \sem{l\, (\mathtt{v\, p\, i\, s;})} \enspace &:= \enspace \sem{l} + (v,p,i,s) \\
 \end{align*}
-Note that the EBNF definition of the syntax does not ensure well-formedness of a parity game.
+The EBNF definition of the syntax does not ensure well-formedness of a parity game.
 For instance, one can list identifiers in the successors list of a node that do not have node
 specifications for themselves. \pgsolver assumes the input games to be well-formed in that sense.
 Otherwise it will terminate with an error message.

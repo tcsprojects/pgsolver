@@ -1,7 +1,9 @@
+% !TEX root = main.tex
+
 \section{Additional Tools}
 \label{sec:tools}
 
-\subsection{Obfuscator}
+\subsubsection{Obfuscator}
 
 This tool randomly permutes the identifiers of nodes as well as the order
 of nodes' successors in a parity game. This is useful to confuse algorithms
@@ -34,9 +36,13 @@ strategies.
 
 Obfuscator employs a random generator to destroy the order of the successors and
 the order in which the nodes are given. A typical obfuscation of the ladder game of
-index 4 would be the following.
+index 4 via 
 \begin{verbatim}
-    ~/pgsolver> pgsolver-generator -gen laddergame 4 | pgsolver-obfuscator
+    ~/pgsolver> pgsolver-generator -gen laddergame 4 | 
+    pgsolver-obfuscator
+\end{verbatim}
+would be the following.
+\begin{verbatim}
     parity 8;
     0 1 1 6,1;
     1 1 1 7,5;
@@ -49,7 +55,7 @@ index 4 would be the following.
 \end{verbatim}
 \end{example}
 
-It takes a parity game on \texttt{stdin} in the specification format described above
+The obfuscator takes a parity game on \texttt{stdin} in the specification format described above
 and returns the permuted game on \texttt{stdout}. The currently understood command-line
 parameters are:
 \begin{description}
@@ -62,7 +68,7 @@ parameters are:
 
 
 
-\subsection{Compressor}
+\subsubsection{Compressor}
 
 This tool compresses a given parity game s.t.\ the winning sets and strategies of
 the resulting game equal those of the original game.
@@ -100,9 +106,10 @@ following game:
     10 2 0 9,11;
     11 1 1 7,10,11;
 \end{verbatim}
-It is also possible to compress the original game's identifier space eliminating unused node indetifiers.
+It is also possible to compress the original game's identifier space eliminating unused node identifiers.
 \begin{verbatim}
-    ~/pgsolver> pgsolver-generator -gen jurdzinskigame 1 2 | pgsolver-compressor --nodes
+    ~/pgsolver> pgsolver-generator -gen jurdzinskigame 1 2 | 
+    pgsolver-compressor --nodes
     parity 10;
     0 1 0 3;
     1 1 0 5;
@@ -165,7 +172,7 @@ understood command-line parameters are:
 \end{description}
 
 
-\subsection{Combinator}
+\subsubsection{Combinator}
 
 This tool combines two or more parity games into one single parity game by shifting the node numbers.
 Neither additional edges between the games are added nor other modifications are done.
@@ -210,7 +217,7 @@ It takes arbitrarly many parity games as command-line parameters and returns the
 combined game on \texttt{stdout}. There are no other command-line parameters.
 
 
-\subsection{Transformer}
+\subsubsection{Transformer}
 
 This tool transforms a given parity game into an (somehow) equivalent parity game fulfilling
 certain properties -- depending on the user's command line specification. The transformed
@@ -237,7 +244,8 @@ In \pgsolver's specification format it looks like this.
 The game is obviously total but not choice-alternating as node $0$ is directly connected to node $2$
 with both of them belonging to player $0$. A choice-alternation version of this game can obtained as follows:
 \begin{verbatim}
-    ~/pgsolver> pgsolver-generator -gen laddergame 3 | pgsolver-transformer --alternating
+    ~/pgsolver> pgsolver-generator -gen laddergame 3 | 
+    pgsolver-transformer --alternating
     parity 12;
     0 0 0 1,6;
     1 1 1 2,7;
@@ -315,11 +323,12 @@ containing data that can be easily parsed by \texttt{gnuplot}. The latter output
 used in combination with a shell script creating a whole benchmark series.
 
 \begin{example}
-The following example shows how to benchmark the recursive and the strategy improvement algorithm on a 
+The following shows how to benchmark the recursive and the strategy improvement algorithm on a 
 random game with 1000 nodes. To smooth multitasking interference factors, each test case is carried out 
 3 times.
 \begin{verbatim}
-    ~/pgsolver> pgsolver-generator -gen randomgame 1000 1000 2 4 | pgsolver-benchmark -re '' -si '' -t 3
+    ~/pgsolver> pgsolver-generator -gen randomgame 1000 1000 2 4 | 
+    pgsolver-benchmark -re '' -si '' -t 3
     Benchmarking stratimprove...
     Game # 0, Iteration #1...0.02 sec
     Game # 0, Iteration #2...0.02 sec

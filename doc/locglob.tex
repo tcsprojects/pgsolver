@@ -1,8 +1,10 @@
+% !TEX root = main.tex
+
 \section{Local vs.\ Global Solvers}
 
 The problem of \emph{solving} a parity game $G = (V,V_0,V_1,E,\Omega)$ is, roughly speaking, to determine
-which of the players has a winning strategy for that game. However, this does not take starting nodes into
-account. In order to obtain a well-defined problem, this is refined in two ways.
+which of the players has a winning strategy for that game. This vague description does not take starting 
+nodes into account. It is refined in two ways.
 
 The problem of solving the parity game $G$ \emph{globally} is to determine, for \emph{every} node $v \in V$
 whether $v \in W_0$ or $v \in W_1$. The problem of solving $G$ \emph{locally} is to determine for a
@@ -12,7 +14,7 @@ that is a winning strategy for player $i$ if $v \in W_i$ for the given input nod
 should return two strategies, one for each player s.t.\ player $i$ wins exactly on the nodes $v \in W_i$
 if he/she plays according to the strategy computed for her.
 
-Clearly, the local and global problem are interreducible, the global one solves the local one for free,
+The local and global problems are interreducible: the global one solves the local one for free,
 and the global one is solved by calling the local one $|V|$ many times. But neither of these indirect
 methods is particularly clever. Thus, there are algorithms for the global, and other algorithms for the
 local problem. We focus on the global problem here, but also use local solvers. In that case we expect
@@ -41,7 +43,7 @@ for reaching $W'_i$, and $\eta$ be the strategy that guarantees him/her to win o
 \mbox{anything} & \mbox{otherwise}
 \end{cases}
 \end{displaymath}
-The following theorem provides correctness of this construction. 
+The following provides correctness of this construction. 
 
 \begin{proposition}
 Let $G = (V,V_0,V_1,E,\Omega)$ be a parity game, let $W_i$ be the winning set of player $i$ and 
