@@ -22,7 +22,6 @@ struct
             | GR of (int * int * int * int)
             | GE of (int * int * int * int)
             | X of (int * int * int)
-            | Other
 
   let show_var s x = (if s=1 then "-" else "") ^
                      (match x with S(v) -> "S(" ^ string_of_int v ^")"
@@ -33,17 +32,13 @@ struct
 		                 | GE(v,w,i,j) -> "Ge(" ^ string_of_int v ^ "," ^ string_of_int w ^ "," ^
                                                   string_of_int i ^ "," ^ string_of_int j ^ ")"
 			         | X(v,i,j) -> "X(" ^ string_of_int v ^ "," ^ string_of_int i ^ "," ^
-                                                      string_of_int j ^ ")"
-	  		         | _ -> failwith "Can only show S,Te,Ta,Gr,Ge, and X variables!")
+                                                      string_of_int j ^ ")")
 
-
-  exception Invalid_code of int
 
   module Single =
   struct
     type t = int
 
-    let compare = compare
     let hash = Hashtbl.hash
     let equal = (=)
   end;;
@@ -52,7 +47,6 @@ struct
   struct
     type t = int * int
 
-    let compare = compare
     let hash = Hashtbl.hash
     let equal = (=)
   end;;
@@ -61,7 +55,6 @@ struct
   struct
     type t = int * int * int
 
-    let compare = compare
     let hash = Hashtbl.hash
     let equal = (=)
   end;;
@@ -70,7 +63,6 @@ struct
   struct
     type t = int * int * int * int
 
-    let compare = compare
     let hash = Hashtbl.hash
     let equal = (=)
   end;;
@@ -142,39 +134,18 @@ struct
                                              then y::l
                                              else y::(insert x l)
 
-  let rec smaller x = function [] -> []
-                             | (y::l) -> if y >= x
-                                         then []
-                                         else y::(smaller x l)
-
-  let rec smaller_equals x = function [] -> []
-                                    | (y::l) -> if y > x
-                                                then []
-                                                else y::(smaller_equals x l)
-
-  let rec greater_equals x = function [] -> []
-                                    | (y::l) -> if y < x
-                                                then greater_equals x l
-                                                else y::l
-
-  let rec greater x = function [] -> []
-                             | (y::l) -> if y <= x
-                                         then greater x l
-                                         else y::l
 
 end ;;
 
 open OrderedList ;;
 
 
-let half_lower n = int_of_float (floor ((float_of_int n) /. 2.))
-let half_upper n = int_of_float (ceil ((float_of_int n) /. 2.))
 
 
 
 let solve' game =
 
-  let msg_tagged v = message_autotagged v (fun _ -> "VIASAT") in
+  let msg_tagged v = message_autotagged v (fun _ -> "SMALLPROGSAT") in
   let msg_plain = message in
 
 
@@ -345,7 +316,7 @@ let solve' game =
 	      let get_fun = if winner = 0 then getTEVar else getTAVar in
 	      let y = try
 		  ns_find (fun w -> let j = get_fun (v,w) in solver#get_assignment j) succs
-                with _ -> failwith "[Viasat] Fatal error: node belonging to strategy has no successor within that strategy!!!"
+                with _ -> failwith "[Smallprogsat] Fatal error: node belonging to strategy has no successor within that strategy!!!"
 	      in
 	      message 3 (fun _ -> (string_of_int y) ^ "\n");
 	      solution.(v) <- if winner=0 then plr_Even else plr_Odd;
@@ -358,5 +329,7 @@ let solve' game =
 let solve game = universal_solve (universal_solve_init_options_verbose !universal_solve_global_options) solve' game;;
   
 
-let register _ = Solverregistry.register_solver solve "viasat" "vs" "use the small progress measure enc. for prop. logic and a reduction to SAT";;
+let register _ =
+  Solverregistry.register_solver solve "smallprogsat" "sps" "use the small progress measure enc. for prop. logic and a reduction to SAT";
+  Solverregistry.register_solver_alias "viasat" "smallprogsat";;
 

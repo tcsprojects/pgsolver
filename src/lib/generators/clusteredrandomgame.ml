@@ -18,13 +18,13 @@ let generator_game_func arguments =
 					  "             y = Highest possible inter-connection edges\n\n")
 	in
 
-  if (Array.length arguments != 9) then (show_help (); exit 1);
+  if (Array.length arguments != 9) then (show_help (); raise Generatorregistry.Invalid_arguments);
 
   let size      = int_of_string arguments.(0) in
   let max_prio  = 1+(int_of_string arguments.(1)) in
   let outdegmin = int_of_string arguments.(2) in
 
-  if outdegmin < 1 then (show_help (); exit 1);
+  if outdegmin < 1 then (show_help (); raise Generatorregistry.Invalid_arguments);
 
   let outdegmax = int_of_string arguments.(3) in
   let recdepth  = int_of_string arguments.(4) in
@@ -33,7 +33,6 @@ let generator_game_func arguments =
   let recconmin = int_of_string arguments.(7) in
   let recconmax = int_of_string arguments.(8) in
 
-  Random.self_init ();
 
   let pg = Array.make size [] in
 
@@ -54,7 +53,7 @@ let generator_game_func arguments =
   			next_head
   		) rangemin (List.sort compare partslist) in
   		let inter_edges = randrange recconmin recconmax in
-  		for i = 0 to inter_edges - 1 do
+  		for _i = 0 to inter_edges - 1 do
   			let from_node = randrange rangemin rangemax in
   			let to_node = randrange rangemin rangemax in
   			pg.(from_node) <- to_node::pg.(from_node)

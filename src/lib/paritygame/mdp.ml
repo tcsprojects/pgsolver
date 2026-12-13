@@ -139,7 +139,7 @@ let unichain_mdp_to_primal_lp mdp =
 	Array.iteri (fun i (actions, ann) ->
 		act_base.(i) <- !n;
 		n := !n + Array.length actions;
-        for j=0 to Array.length actions - 1 do
+        for _j=0 to Array.length actions - 1 do
           annot := ann::!annot;
         done;
 	) mdp;

@@ -16,14 +16,21 @@ jobs:
           - ubuntu-latest
           - windows-latest
         ocaml-version:
-          - "4.08"
+          - "4.12"
           - "4.14"
-          - "5.3"
+          - "5.5"
         exclude:
           - os: macos-latest
-            ocaml-version: "4.08"
+            ocaml-version: "4.12"
           - os: windows-latest
-            ocaml-version: "4.08"
+            ocaml-version: "4.12"
+          # OCaml 4.12 does not compile with GCC 15 (C23 by default), which
+          # ubuntu-latest has; test it on Ubuntu 24.04 (GCC 13) instead
+          - os: ubuntu-latest
+            ocaml-version: "4.12"
+        include:
+          - os: ubuntu-24.04
+            ocaml-version: "4.12"
 
     runs-on: ${{ matrix.os }}
 
@@ -47,13 +54,13 @@ jobs:
         run: opam exec -- dune runtest
 
       - name: install lower bounds version
-        if: matrix.os == 'ubuntu-latest'
+        if: startsWith(matrix.os, 'ubuntu')
         run: opam install . --deps-only --with-test --criteria='+removed,+count[version-lag,solution]' --solver=builtin-0install
 
       - name: build project with lower bounds
-        if: matrix.os == 'ubuntu-latest'
+        if: startsWith(matrix.os, 'ubuntu')
         run: opam exec -- dune build
 
       - name: run test with lower bounds
-        if: matrix.os == 'ubuntu-latest'
+        if: startsWith(matrix.os, 'ubuntu')
         run: opam exec -- dune runtest

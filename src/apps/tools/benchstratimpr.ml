@@ -1,6 +1,6 @@
+open Pgsolver
 open Arg ;;
 open Tcsargs;;
-open Basics ;;
 open Tcsstrings ;;
 open Univsolve;;
 open Solvers ;;
@@ -17,7 +17,6 @@ struct
   let title = ref "Benchmark Statistics"
   let measure_function = ref get_last_iteration_count
   let innertitle = ref ""
-  let timeout = ref (-1.0)
 
   let speclist =  [(["--silent"; "-s"], Unit(fun _ -> silent := true),
                       "\n     only output statistics");
@@ -45,8 +44,6 @@ end ;;
 
 open CommandLine ;;
 
-let fmttime t =
-	(Printf.sprintf "%.2f" t) ^ " sec";;
 
 let message v f =
 	if (v < 1) || (not !silent)

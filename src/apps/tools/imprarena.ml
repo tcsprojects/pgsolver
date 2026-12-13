@@ -1,10 +1,8 @@
-open Arg ;;
+open Pgsolver
 open Tcsargs;;
 open Tcsbasedata;;
-open Basics ;;
 open Paritygame ;;
 open Tcsstrings ;;
-open Str ;;
 open Stratimpralgs;;
 open Tcsset;;
 

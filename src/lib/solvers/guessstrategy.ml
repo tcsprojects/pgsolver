@@ -23,7 +23,7 @@ let solve game =
         let generate_strat game pl =
             let n = pg_size game in
             let s = Array.make n (-1) in
-	    pg_iterate (fun v -> fun (_,pl',d,_,_) -> if (pl = pl') then s.(v) <- ns_some d) game; 
+	    pg_iterate (fun v -> fun (_,pl',d,_,_) -> if (pl = pl') then s.(v) <- ns_random d) game; 
             s
         in
 

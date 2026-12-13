@@ -1,5 +1,4 @@
 open Paritygame ;;
-open Basics ;;
 open Univsolve;;
 
 val solve : paritygame -> solution * strategy

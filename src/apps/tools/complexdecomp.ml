@@ -1,13 +1,8 @@
-open Arg ;;
+open Pgsolver
 open Tcsargs;;
-open Tcsbasedata;;
-open Basics ;;
 open Paritygame ;;
-open Tcsstrings ;;
 open Tcslist;;
-open Str ;;
 open Stratimpralgs;;
-open Tcsset;;
 
 let out s =
 	print_string s;

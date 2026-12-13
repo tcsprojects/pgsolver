@@ -1,5 +1,4 @@
 open Basics;;
-open Tcsarray;;
 open Paritygame;;
 open Univsolve;;
 open Specialsolve;;

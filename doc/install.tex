@@ -1,4 +1,6 @@
-\section{Installation Guide}
+% !TEX root = main.tex
+
+\section{Installation Guide}\label{sec:install}
 
 \subsection{Obtaining the Relevant Parts}
 
@@ -20,23 +22,15 @@ Package Manager \texttt{opam}. Install it via any package manager for your syste
 \begin{center}
 \url{https://opam.ocaml.org/}
 \end{center}
-Then get the OCaml compiler installed via.
+Then install an OCaml compiler (\pgsolver requires at least OCaml 4.12 and
+is tested with OCaml 4.12, 5.1 and 5.5, we obviously recommend using the most recent one) and the libraries \pgsolver depends on:
 \begin{verbatim}
-    ~> opam switch 4.07.0 
-    ~> eval `opam config env`
+    ~> opam switch create 5.5.2
+    ~> eval $(opam env)
+    ~> opam install dune tcs-lib extlib ocaml-sat-solvers
 \end{verbatim}
-It may be recommendable to use a later version of the OCaml compiler. Previous versions before 4.07.0 may also work.
-
-Next you need the compilation tool \texttt{ocamlbuild} and some additional packages which can be installed via:
-\begin{verbatim}
-    ~> opam install ocamlbuild ocamlfind TCSLib extlib ocaml-sat-solvers minisat
-\end{verbatim}
-
-If you intent to contribute to the development of \pgsolver you may want to use unit tests as well. This requires:
-\begin{verbatim}
-    ~> opam install ounit
-\end{verbatim}
-
+Alternatively, \texttt{opam install . --deps-only} inside the \pgsolver
+directory installs exactly the dependencies listed in \texttt{pgsolver.opam}.
 
 
 \subsection{Compiling \pgsolver}
@@ -46,9 +40,32 @@ Now change into the \pgsolver directory.
     ~> cd pgsolver
 \end{verbatim}
 
-To start the compilation, type 
+To compile, type
 \begin{verbatim}
-    ~/pgsolver> ocaml setup.ml -configure
-    ~/pgsolver> ocaml setup.ml -build
+    ~/pgsolver> dune build
 \end{verbatim}
+To install the programs, type
+\begin{verbatim}
+    ~/pgsolver> dune install
+\end{verbatim}
+This installs \texttt{pgsolver} and the tools \texttt{pgsolver-generator},
+\texttt{pgsolver-stratimprgen}, \texttt{pgsolver-transformer},
+\texttt{pgsolver-obfuscator}, \texttt{pgsolver-compressor},
+\texttt{pgsolver-}\linebreak\texttt{combine} and \texttt{pgsolver-benchmark} into the \texttt{bin}
+directory of the current opam switch; \texttt{opam install pgsolver} does the
+same for the released package. The examples in this manual call the programs by
+these names. Without installing, run them with \texttt{dune exec}, e.g.\
+\texttt{dune exec pgsolver -- --help}, or directly from
+\texttt{\_build/default/src/apps/}, e.g.\
+\texttt{\_build/default/src/apps/pgsolver/pgsolver.exe}.
 
+If you intend to contribute to the development of \pgsolver, run the
+regression test suite with
+\begin{verbatim}
+    ~/pgsolver> dune test
+\end{verbatim}
+It solves a fixed set of random and structured games with all solvers and
+checks the results against each other and with the verifiers. Running the
+test executable directly without \texttt{-quick} uses larger games.
+The script \texttt{scripts/bench.sh} times all solvers on a fixed set of
+benchmark games.

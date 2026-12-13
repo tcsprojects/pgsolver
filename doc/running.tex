@@ -1,3 +1,5 @@
+% !TEX root = main.tex
+
 \section{Running \pgsolver}
 
 \subsection{Invocation}
@@ -5,11 +7,11 @@
 A successful compilation produces an executable binary called \texttt{pgsolver} which
 resides in the subdirectory \texttt{bin}. Type
 \begin{verbatim}
-    ~/pgsolver> bin/pgsolver --help
+    ~/pgsolver> pgsolver --help
 \end{verbatim}
 or
 \begin{verbatim}
-    ~/pgsolver> bin/pgsolver -help
+    ~/pgsolver> pgsolver -help
 \end{verbatim}
 for a list of command-line options and a description of the command-line parameters that the
 program expects.
@@ -19,7 +21,7 @@ given in a file or through \texttt{stdin}. The latter case is the default, and t
 former one only needs to give the name of the file including the specification as a command-line
 argument.
 \begin{verbatim}
-    ~/pgsolver> bin/pgsolver tests/test1.gm
+    ~/pgsolver> pgsolver game.gm
 \end{verbatim}
 
 \subsection{Command-Line Parameters}
@@ -41,17 +43,7 @@ one algorithm that should be used for solving. The currently understood command-
    With verbosity level 1, it will tell you what it does and what the winning regions and strategies
    are. With verbosity level 2, it will tell you a bit more, but this very much depends on which
    algorithm is chosen for solving etc. It may for example tell you something it has found out about the
-   SCC structure or priority distribution in the game. Verbosity level 3 is for debugging purposes. Again,
-   this very much depends on the solving algorithm.
-
-%\item[{\ttfamily --quiet}] \ \\
-%   Causes the program to be quiet, same as \texttt{-v 0}.
-
-%\item[{\ttfamily --verbose}] \ \\
-   %Causes the program to be verbose, same as \texttt{-v 2}.
-
-%\item[{\ttfamily --debug}] \ \\
-   %Causes the program to be very verbose, same as \texttt{-v 3}.
+   SCC structure or priority distribution in the game. Verbosity level 3 is for debugging purposes. 
 
 \item[{\ttfamily -d \nonterminal{filename}}] \ \\
    Tells \texttt{pgsolver} to open the file \nonterminal{filename} for writing and print into it the
@@ -60,20 +52,7 @@ one algorithm that should be used for solving. The currently understood command-
    and strategies. You can use option \texttt{-n} in combination with this one to display a pure parity
    game, i.e.\ without the winning information.
 
-% \item[{\ttfamily -f}] \ \\
-%    Causes \texttt{pgsolver} to print the whole game on \texttt{stdout} again. The format is the one
-%    that \texttt{pgsolver} would expect as input.\TODO{Hat das einen besonderen Sinn?}
-
-% \item[{\ttfamily --sanitycheck}]  \enspace or {\ttfamily -sc} \\
-%   Checks whether the given parity game is well-formed, meaning that it particularly does not contain any edge leading to inaccessible nodes.
-
-% \item[{\ttfamily -n}] \ \\
-%    Tells \texttt{pgsolver} to suppress solving. This can be used to simply draw a parity game in
-%    \texttt{dot}-format without the information about winning regions and strategies. This is a default
-%    selection, i.e.\ \pgsolver will not solve a game unless you specify explicitly which algorithm it
-%    should use. See below for the command-line parameters that let you do so.
-
-\item[{\ttfamily --disableglobalopt}]  \enspace or {\ttfamily -dgo} \\
+\item[{\ttfamily --disableglobalopt}]  \ or {\ttfamily -dgo} \\
    Tells \texttt{pgsolver} to completely disable any global optimisations. Global optimisation is enabled by default.
 
 % \item[{\ttfamily --disableuselesscycles}]  \enspace or {\ttfamily -dul} \\
@@ -82,10 +61,10 @@ one algorithm that should be used for solving. The currently understood command-
 % \item[{\ttfamily --disableusefulcycles}]  \enspace or {\ttfamily -duf} \\
 %    Tells \texttt{pgsolver} to disablee the automatic utilisation of useful self cycles. This is a global optimisation and is enabled by default.
 
-\item[{\ttfamily --disablesccdecomposition}]  \enspace or {\ttfamily -dsd} \\
-   Tells \texttt{pgsolver} to decompose the game into strongly connected components. This is enabled by default.
+\item[{\ttfamily --disablesccdecomposition}] \ or {\ttfamily -dsd} \\
+   Tells \texttt{pgsolver} not to decompose the game into strongly connected components. This is enabled by default.
 
-\item[{\ttfamily --disablelocalopt}]  \enspace or {\ttfamily -dlo} \\
+\item[{\ttfamily --disablelocalopt}] \ or {\ttfamily -dlo} \\
    Tells \texttt{pgsolver} to completely disable any local optimisations. Local optimisation is enabled by default.
 
 % \item[{\ttfamily --enableprioprop}]  \enspace or {\ttfamily -pp} \\
@@ -94,7 +73,7 @@ one algorithm that should be used for solving. The currently understood command-
 % \item[{\ttfamily --disablepriocomp}]  \enspace or {\ttfamily -dcp} \\
 %    Tells \texttt{pgsolver} to disable priority compression. This is a local optimisation and is enabled by default.
 
-\item[{\ttfamily --disablespecialgames}]  \enspace or {\ttfamily -dsg} \\
+\item[{\ttfamily --disablespecialgames}] \ or {\ttfamily -dsg} \\
    Tells \texttt{pgsolver} to completely disable any algorithms solving special instances. This is enabled by default.
 
 % \item[{\ttfamily --disablesingleparity}]  \enspace or {\ttfamily -dpa} \\
@@ -103,7 +82,7 @@ one algorithm that should be used for solving. The currently understood command-
 % \item[{\ttfamily --disablesingleplayer}]  \enspace or {\ttfamily -dpl} \\
 %    Tells \texttt{pgsolver} to disable the automatic solving of single player instances. This is a special instance solving optimisation and is enabled by default.
 
-\item[{\ttfamily --verify}]  \enspace or {\ttfamily -ve} \\
+\item[{\ttfamily --verify}] \ or {\ttfamily -ve} \\
    This causes \texttt{pgsolver} to perform, after solving, an additional check that the reported winning
    strategies are correct; useful for finding bugs in new algorithm implementations.
 
@@ -116,7 +95,7 @@ one algorithm that should be used for solving. The currently understood command-
 %    useful for finding bugs in new algorithm implementations if you have used \texttt{--verify} and
 %    \texttt{--verify2} but generally have issues with trust.
 
-\item[{\ttfamily --justheatCPU}] \enspace or {\ttfamily -jh}  \\
+\item[{\ttfamily --justheatCPU}] \ or {\ttfamily -jh}  \\
    On large parity games, printing the winning information can take a long time because of the bottleneck
    \texttt{stdout}. This option turns the printing of that information off. Useful if one is interested in
    running times only for instance.
@@ -130,7 +109,7 @@ one algorithm that should be used for solving. The currently understood command-
 	Instead of printing a human readable form of the solution, \pgsolver prints a
 	format that can be directly parsed again by the framework.
 
-\item[{\ttfamily --printsolvedgame}] \enspace or {\ttfamily -pg} \\
+\item[{\ttfamily --printsolvedgame}] \ or {\ttfamily -pg} \\
 	Prints the solved game in a parseable form. This will be a subgame of the
 	original parity game in which all nodes where the winner of the node is also
 	the owner are restricted to the winning edge.
@@ -163,40 +142,10 @@ one algorithm that should be used for solving. The currently understood command-
 	Generates a game using one of the included generators directly for \pgsolver to
 	solve.
 
-
-% 
-% \item[{\ttfamily --viasat}] \enspace or {\ttfamily -vs} \\
-%    Use the small progress measure encoding for propositional logic and a reduction to SAT due to Lange.
-%    Also see the command-line parameters that select the SAT solver to be used.
-%    This parameter is only available if there is at least one SAT solver linked into \pgsolver.
-% 
-% \item[{\ttfamily --stratimprove}] \enspace or {\ttfamily -si} \\
-%    Use the strategy improvement algorithm due to Jurdzi{\'n}ski and V\"oge.
-% 
-% \item[{\ttfamily  --optstratimprov}] \enspace or {\ttfamily -os} \\
-%    Use the strategy improvement algorithm due to Schewe.
-% 
-% \item[{\ttfamily --smallprog}] \enspace or {\ttfamily -sp} \\
-%    Use the small progress measure algorithm due to Jurdzi{\'n}ski.
-% 
-% \item[{\ttfamily --satsolve}] \enspace or {\ttfamily -ss} \\
-%    Tells \texttt{pgsolver} to encode a direct NP predicate that is to be solved due To Friedmann.
-%    This parameter is only available if there is at least one SAT solver linked into \pgsolver.
-% 
-% \item[{\ttfamily --recursive}] \enspace or {\ttfamily -re} \\
-%    Use the recursive algorithm due to Zielonka.
-% 
-% \item[{\ttfamily --modelchecker}] \enspace or {\ttfamily -mc}  \\
-%    Use the $\mu$-calculus model checker due to Stevens and Stirling.
-% 
-% \item[{\ttfamily --dominiondec}] \enspace or {\ttfamily -dd} \\
-%    Use the dominion decomposition algorithm due to Jurdzi{\'n}ski, Paterson, and Zwick.
-% 
-% \item[{\ttfamily --bigstep}] \enspace or {\ttfamily -bs} \\
-%    Use the big-step procedure due to Schewe.
-% 
-% \item[{\ttfamily --guessstrategy}] \enspace or {\ttfamily -gs} \\
-%    Use the strategy guessing heuristic.
+\item[{\ttfamily --seed \nonterminal{n}}] \ \\
+	Initialises the random number generator with the integer \nonterminal{n}, so that
+	randomised solvers and generators behave the same in every run. Without this option
+	the generator is seeded randomly.
 
 \end{description}
 
@@ -206,7 +155,8 @@ one algorithm that should be used for solving. The currently understood command-
 
 An invocation of
 \begin{verbatim}
-    ~/pgsolver> bin/randomgame 10 10 2 4 | bin/pgsolver -global recursive
+    ~/pgsolver> pgsolver-generator -gen randomgame 10 10 2 4 | 
+    pgsolver -global recursive
 \end{verbatim}
 will typically create output on \texttt{stdout} like this:
 \begin{verbatim}

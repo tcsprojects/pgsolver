@@ -51,6 +51,7 @@ let generator_game_func arguments =
 
     if (Array.length arguments != 1) then (failwith "specify index of game");
 	let n = int_of_string arguments.(0) in
+	if n < 2 then failwith "zadehexp: the index must be at least 2";
 
 	let pg = SymbolicParityGame.create_new FinalCycle in
 

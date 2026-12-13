@@ -1,4 +1,3 @@
-open Basics;;
 open Paritygame;;
 
 let is_empty_bset bset length =

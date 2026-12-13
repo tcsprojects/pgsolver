@@ -1,7 +1,6 @@
 open Paritygame ;;
 open Parsers ;;
 open Univsolve ;;
-open Basics;;
 
 let pipe : in_channel -> out_channel -> unit = fun c_in c_out ->
   let size = 4 * 1024 in

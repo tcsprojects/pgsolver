@@ -5,16 +5,13 @@ open Transformations;;
 open Tcsset;;
 open Tcsarray;;
 open Tcslist;;
-open Tcsstrings;;
 open Tcsbasedata;;
 open Tcsgraph;;
-open Tcsmaths;;
+open Pgdyngraph;;
 open Arg;;
 open Tcsargs;;
 
 
-(* let array_max a less = ArrayUtils.max_elt (fun x y -> if less x y then -1 else 1) a *)
-let list_max a less = ListUtils.max_elt (fun x y -> if less x y then -1 else 1) a
 
 
 let enable_exp_bit_count = ref false
@@ -44,32 +41,25 @@ let format_node_valuation (a, b, c) =
     let t = TreeSet.fold (fun el s -> s ^ (string_of_int el) ^", ") b "" in
     (string_of_int a) ^ " [" ^ t ^ "] " ^ (string_of_int c)
 
-let format_game_valuation valu =
-    let s = ref "" in
-    for i = 0 to Array.length valu - 1 do
-        s := !s ^ format_node_valuation valu.(i) ^ "\n"
-    done;
-    !s
-
 let flip f x y = f y x
 
 let tuple_total_ordering cmp f (x, r) (y, s) =
 	let c = cmp x y in
 	if c = 0 then f r s else c
 
-let node_total_ordering_by_position _ i j =
-	compare i j
+let node_total_ordering_by_position _ (i : node) j =
+	Int.compare i j
 
 let node_total_ordering_by_priority_and_position game i j =
-	tuple_total_ordering compare compare (pg_get_priority game i, i) (pg_get_priority game j, j)
+	tuple_total_ordering Int.compare Int.compare (pg_get_priority game i, i) (pg_get_priority game j, j)
 
 let relevance_total_ordering game node_total_ordering i j =
-	tuple_total_ordering compare (node_total_ordering game) (pg_get_priority game i, i) (pg_get_priority game j, j)
+	tuple_total_ordering Int.compare (node_total_ordering game) (pg_get_priority game i, i) (pg_get_priority game j, j)
 
 let reward_total_ordering game node_total_ordering i j =
 	let ri = reward plr_Even (pg_get_priority game i) in
 	let rj = reward plr_Even (pg_get_priority game j) in
-	let c = compare ri rj in
+	let c = Int.compare ri rj in
 	if c != 0 then c
 	else node_total_ordering game (if ri mod 2 = 0 then i else j) (if ri mod 2 = 0 then j else i)
 
@@ -79,9 +69,7 @@ let initial_strategy_by_what game selector =
 				   if not (pg_isDefined game i) || (pg_get_owner game i = plr_Odd) || (ns_isEmpty tr) then -1 else selector tr
 	)
   
-let initial_strategy_by_first_edge game = initial_strategy_by_what game ns_first
 let initial_strategy_by_last_edge game = initial_strategy_by_what game ns_last
-let initial_strategy_by_random_edge game = initial_strategy_by_what game ns_some
 let initial_strategy_by_best_reward game =
   initial_strategy_by_what game
 			   (fun tr -> ns_max tr (fun i j -> reward_total_ordering game node_total_ordering_by_position i j <= 0))
@@ -167,7 +155,7 @@ let evaluate_strategy game node_total_ordering strat =
 			DynamicGraph.iter_by (fun u ->
 				if rel_ord u v > 0 then (
 					if pg_get_priority game u mod 2 = 0 then (
-						let m = GraphUtils.build_reachability_set (v, (fun x -> TreeSet.to_iterator (TreeSet.filter ((!=) u) (DynamicGraph.get_node_pred x graph')))) in
+						let m = GraphUtils.build_reachability_set2 Int.compare (v, (fun x -> TreeSet.to_iterator (TreeSet.filter ((!=) u) (DynamicGraph.get_node_pred x graph')))) in
 						DynamicGraph.iter (fun q _ ->
 							if not (TreeSet.mem q m)
 							then let (a, b, c) = valu.(q) in
@@ -177,7 +165,7 @@ let evaluate_strategy game node_total_ordering strat =
 						TreeSet.iter (fun q -> del_other_edges q m) m
 					)
 					else (
-						let m = GraphUtils.build_reachability_set (u, (fun x -> TreeSet.to_iterator (TreeSet.filter ((!=) v) (DynamicGraph.get_node_pred x graph')))) in
+						let m = GraphUtils.build_reachability_set2 Int.compare (u, (fun x -> TreeSet.to_iterator (TreeSet.filter ((!=) v) (DynamicGraph.get_node_pred x graph')))) in
 						TreeSet.iter (fun q ->
 							let (a, b, c) = valu.(q) in
 							valu.(q) <- (a, TreeSet.add u b, c)
@@ -190,9 +178,9 @@ let evaluate_strategy game node_total_ordering strat =
 			) des_rel graph';
 			let f n i = let (p0, p1, _) = valu.(n) in valu.(n) <- (p0, p1, i) in
 			if pg_get_priority game v mod 2 = 0
-            then GraphUtils.iterate_with_maximal_distance_single_loop (v, (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_pred x graph')),
+            then GraphUtils.iterate_with_maximal_distance_single_loop2 (Pgdyngraph.node_occurrence ()) (v, (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_pred x graph')),
                                                                        (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_succ x graph'))) f
-            else GraphUtils.iterate_with_minimal_distance (v, (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_pred x graph'))) f;
+            else GraphUtils.iterate_with_minimal_distance2 (Pgdyngraph.node_occurrence ()) (v, (fun x -> TreeSet.to_iterator (DynamicGraph.get_node_pred x graph'))) f;
 			DynamicGraph.iter (fun u _ -> DynamicGraph.del_node u graph) graph'
 		)
 	) asc_rew graph;
@@ -224,29 +212,6 @@ let less_valuation val_comp v u =
 	done;
 	!res
 
-(* TEST *)
-(*
-let format_game_state game valu =
-
-    let lookup_node s =
-        let check i =
-            match (pg_get_desc game i) with
-                None -> false
-            |   Some t -> s=t
-        in
-        let i = ref 0 in
-        let n = Array.length game in
-        while (!i < n) && (not (check !i)) do
-            incr i
-        done;
-        if !i < n then Some !i else None
-    in
-
-    let l = ref [] in
-    let i = ref (-1) in
-    let go = ref true in
-
-   *)
 let format_game_state game valu =
 
     let lookup_node s =
@@ -343,49 +308,6 @@ let format_game_state game valu =
 	    done
 	);
 
-(*
-    let l' = ref [] in
-    let i = ref (-1) in
-    let go = ref true in
-
-    while !go do
-    	incr i;
-    	match (lookup_node ("e" ^ string_of_int !i), lookup_node ("h" ^ string_of_int !i)) with
-    		(Some e, Some h) -> (
-    			let (_, vale, _) = valu.(e) in
-	    		l' := (if TreeSet.mem h vale then 1 else 0)::!l'
-    		)
-    	|	_ -> go := false;
-    done;
-
-    let upl = ref [] in
-    let i = ref (-1) in
-    let go = ref true in
-
-    while !go do
-    	incr i;
-    	match (lookup_node ("k" ^ string_of_int !i)) with
-    		Some k -> (
-    			let (_, valk, _) = valu.(k) in
-    			let x = ref (0) in
-    			let j = ref !i in
-    			let go2 = ref true in
-    			while !go2 do
-    				incr j;
-    				match (lookup_node ("f" ^ string_of_int !j)) with
-    					Some f -> (
-    						if TreeSet.mem f valk then (
-    							x := !j;
-    							go2 := false
-    						)
-    					)
-    				| _ -> go2 := false
-    			done;
-    			upl := (!i, !x)::!upl
-    		)
-    	|	_ -> go := false
-    done;
-*)
      let v = ref 0 in
 
     let u = List.map (fun b ->
@@ -393,30 +315,6 @@ let format_game_state game valu =
     	if b=1 then incr v;
     	if b=1 then "1" else "0"
     ) !l in
-(*
-    let w = List.map (fun (_, h) ->
-    	string_of_int h
-    ) !upl in
-
-    let l = ref [] in
-    let i = ref (-1) in
-    let go = ref true in
-    while !go do
-    	incr i;
-    	match (lookup_node ("f" ^ string_of_int !i)) with
-    		Some f -> l := (!i, f)::!l
-    	|	None -> go := false
-    done;
-
-    let cmp = (fun (_, f) (_, f') -> (node_valuation_ordering game (node_total_ordering_by_position) valu.(f') valu.(f))) in
-    let a = Array.of_list !l in
-    Array.sort cmp a;
-    let s = ListUtils.format (fun (i, _) -> string_of_int i) (Array.to_list a) in
-
-    let s' = ListUtils.format string_of_int !l' in
-
-    (("[" ^ String.concat "," u ^ "]" ^ " / [" ^ String.concat "," w ^ "]" ^ " / " ^ s ^ " / " ^ s'), !v)
-*)
     (("[" ^ String.concat "," u ^ "]"), !v)
 
 
@@ -469,7 +367,7 @@ let strategy_improvement (game: paritygame)
 	let strat = ref (init_strat game) in
     let valu = ref (evaluate !strat) in
 
-	let rec get_desc game o i =
+	let get_desc game o i =
 		match pg_get_desc game i with Some s -> s | None -> ""
 	in
     let show_eval _ =
@@ -645,12 +543,6 @@ let register_sub_solver solver_func identifier abbreviation description =
 	if TreeMap.mem identifier !subsolvermap
 	then failwith ("Solver `" ^ identifier ^ "' already registered!\n")
 	else subsolvermap := TreeMap.add identifier (solver_func, abbreviation, description) !subsolvermap;;
-
-let mem_sub_solver identifier = TreeMap.mem identifier !subsolvermap;;
-
-let find_sub_solver identifier = TreeMap.find identifier !subsolvermap;;
-
-let enum_sub_solvers it = TreeMap.iter (fun i (f, a, d) -> it f i a d) !subsolvermap;;
 
 let fold_sub_solvers fo b = TreeMap.fold (fun i (f, a, d) x -> fo f i a d x) !subsolvermap b;;
 

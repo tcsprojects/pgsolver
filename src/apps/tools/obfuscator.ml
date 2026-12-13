@@ -1,3 +1,4 @@
+open Pgsolver
 open Arg;;
 open Tcsargs;;
 open Paritygame;;
@@ -30,7 +31,7 @@ open CommandLine ;;
 
 
 let _ =
-  SimpleArgs.parsedef speclist (fun f -> input_file := f) (header ^ "Usage: obfuscator [infile]\n" ^
+  SimpleArgs.parsedef speclist (fun f -> input_file := f) (header ^ "Usage: pgsolver-obfuscator [infile]\n" ^
                                               "Obfuscates the parity game given in <infile>. If this argument is omitted it reads a game from STDIN.");
 
   let in_channel = if !input_file = "" then stdin else open_in !input_file in
@@ -49,7 +50,7 @@ let _ =
   | Some i -> Random.init i;
   
   if !obfuscate_nodes then (
-      for k=1 to 10*(m-1) do
+      for _k=1 to 10*(m-1) do
         let i = Random.int m in
         let j = Random.int m in
 

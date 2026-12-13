@@ -23,14 +23,6 @@ let symb_to_str = function
 |	IntermediateNode (i,k) -> "d(" ^ string_of_int i ^ "," ^ string_of_int 1 ^ "," ^ string_of_int k ^ ")"
 |	_ -> ""
 
-let mkli n f = if n < 1 then [] else (Array.to_list (Array.init n f))
-
-let mkli2 i n f = mkli (n - i) (fun j -> f (i + j))
-
-let mkli_wo n i f = mkli (n - 1) (fun j -> if j < i then f j else f (i + 1))
-
-let binlog n = int_of_float (ceil ((log (float_of_int n)) /. (log 2.)))
-
 let with_strategy = false
 
 let generator_game_func arguments =

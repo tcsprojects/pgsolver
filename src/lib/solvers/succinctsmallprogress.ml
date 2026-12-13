@@ -8,11 +8,12 @@
 open Basics ;;
 open Paritygame ;;
 open Univsolve;;
-open Tcsqueue;;
 
 
 (* -------------  AUXILIARY FUNCTIONS -------------------------------------- *)
 (* define local logging functions *)
+(* callers guard these with a verbosity test so that the messages are only
+   built when they are printed *)
 let log_debug msg = message_autotagged 3 (fun _ -> "SSMP") (fun _ -> msg ^ "\n") ;;
 let log_verb msg = message_autotagged 2 (fun _ -> "SSMP") (fun _ -> msg ^ "\n") ;;
 let log_info msg = message_autotagged 2 (fun _ -> "SSMP") (fun _ -> msg ^ "\n") ;;
@@ -72,7 +73,7 @@ let bitstring_format bs =
  * 2) eps < 1s
  * 3) bs < bs' <=> s < s'
  *)
-let rec bitstring_compare x y =
+let bitstring_compare x y =
   let length_x = Array.length x in
   let length_y = Array.length y in
   (* recursively traverse x and y from left to right, starting at index i *)
@@ -93,10 +94,6 @@ let rec bitstring_compare x y =
 ;;
 
 
-(* aliases for <, =, > *)
-let bitstring_less x y = (bitstring_compare x y) = -1;;
-let bitstring_greater x y = (bitstring_compare x y) = 1;;
-let bitstring_equal x y = (bitstring_compare x y) = 0;;
 
 (* -------------  END OF BITSTRING DEFINITIONS --------------- *)
 
@@ -159,7 +156,6 @@ let ac_compare h p x y =
  *)
 let ac_less h p x y = (ac_compare h p x y) = -1;;
 let ac_greater h p x y = (ac_compare h p x y) = 1;;
-let ac_equal h p x y = (ac_compare h p x y) = 0;;
 
 
 (* computes the combined length of the bistrings in all components
@@ -236,12 +232,12 @@ let ac_least_above l h p ac =
             let lne_index = find_lastindex_with original (fun x -> x!=eps) pindex in
             let lne = original.(lne_index) in
             let lne_length = Array.length lne in
-            log_debug ("lne_index: " ^ (string_of_int lne_index  ));
+            if !verbosity >= 3 then log_debug ("lne_index: " ^ (string_of_int lne_index  ));
 
             (* find the last bit 0 in this nonempty bistring *)
             let zeroindex = find_lastindex_with lne (fun x -> x=false)
                                                     (Array.length lne-1) in
-            log_debug ("zeroindex: " ^ (string_of_int lne_index  ));
+            if !verbosity >= 3 then log_debug ("zeroindex: " ^ (string_of_int lne_index  ));
 
             if zeroindex > -1
             then (
@@ -254,8 +250,8 @@ let ac_least_above l h p ac =
                     let suffix_length = (lne_length - zeroindex) in
                     let zeros = Array.make suffix_length false in
                     resultarr.(lne_index+1) <- zeros;
-                    log_debug ("suffix: " ^ (bitstring_format zeros));
-                    log_debug ("resultarr: " ^ (ac_format (AC resultarr)));
+                    if !verbosity >= 3 then log_debug ("suffix: " ^ (bitstring_format zeros));
+                    if !verbosity >= 3 then log_debug ("resultarr: " ^ (ac_format (AC resultarr)));
                 )
                 else ();
                 (* fill the remaining indices with eps to get a h-tuple *)
@@ -286,7 +282,7 @@ let ac_least_above l h p ac =
                 );
             );
         );
-        log_debug ("the least "
+        if !verbosity >= 3 then log_debug ("the least "
           ^ (string_of_int h) ^ "-counter "
           ^ (string_of_int p) ^ "-above "
           ^ (ac_format (AC original))
@@ -301,7 +297,7 @@ let ac_least_above l h p ac =
 (* -------------- PROGRESS MEASURES ----------------------------------- *)
 (* A progress measure maps each of the n states to an adaptive counter. We
  * represent this as (n-1)-array of adaptive counters *)
-type progressmeasure = adaptivecounter array;;
+type progressmeasure = adaptivecounter array [@@warning "-34"];;
 
 
 (* format progress measures for logging *)
@@ -315,17 +311,18 @@ let pm_format mu =
 
 (* -------------- MAIN SOLVER ----------------------------------------- *)
 let solve' game =
-    log_debug "Now solving the following subgame:";
-    log_debug (format_game game);
+    if !verbosity >= 3 then log_debug "Now solving the following subgame:";
+    if !verbosity >= 3 then log_debug (format_game game);
 
     (* compute some constants from the game *)
     let n = pg_size game in               (* number of vertices *)
-    let maxprio = pg_max_prio game in     (* number of priorities *)
+    (* at least 1: with only priority 0 the counters would have length 0 *)
+    let maxprio = max 1 (pg_max_prio game) in     (* number of priorities *)
     let d = maxprio + (maxprio mod 2) in  (* largest even number >= maxprio *)
     let l = ld n in                       (* maximal length of bitstrings *)
     let h = (d/2) in                      (* length of the counters *)
 
-    log_info ("The game has "
+    if !verbosity >= 2 then log_info ("The game has "
       ^ (string_of_int n) ^ " states with maximal priority "
       ^ (string_of_int maxprio)
       ^ ". We are looking at "
@@ -337,12 +334,12 @@ let solve' game =
     (* here, mu is a progress measure, and v and w are nodes (integers) *)
     let lift mu v w =
         let vprio = pg_get_priority game v in
-        log_debug ("computing lift for nodes "
+        if !verbosity >= 3 then log_debug ("computing lift for nodes "
               ^ (nd_show v) ^ " with measure " ^ (ac_format mu.(v))
               ^" and node "
               ^ (nd_show w) ^ " with measure " ^ (ac_format mu.(w))
               );
-        log_debug ("mu(v) : " ^ (ac_format mu.(v)) ^ " truncated is " ^(ac_format (ac_truncate h vprio mu.(v))) ^
+        if !verbosity >= 3 then log_debug ("mu(v) : " ^ (ac_format mu.(v)) ^ " truncated is " ^(ac_format (ac_truncate h vprio mu.(v))) ^
                     "mu(w) : " ^ (ac_format mu.(w)) ^ " truncated is " ^(ac_format (ac_truncate h vprio mu.(w))));
 
         let res = ref Top in
@@ -352,11 +349,11 @@ let solve' game =
             if (ac_less h vprio mu.(v) mu.(w))
             then (
                 res := if mu.(w) = Top then Top else (ac_truncate h vprio mu.(w));
-                log_debug ("truncate for prio " ^ (string_of_int vprio));
+                if !verbosity >= 3 then log_debug ("truncate for prio " ^ (string_of_int vprio));
             )
             else (
                 res := mu.(v);
-                log_debug ("priority was even, v's AC was >= w's AC
+                if !verbosity >= 3 then log_debug ("priority was even, v's AC was >= w's AC
                             mu(v): " ^ (ac_format mu.(v)) ^ "
                             mu(w): " ^ (ac_format mu.(w)));
             )
@@ -366,16 +363,16 @@ let solve' game =
             if (ac_greater h vprio mu.(v) mu.(w))
             then (
                 res := mu.(v);
-                log_debug ("priority was odd, v's AC was > w's AC
+                if !verbosity >= 3 then log_debug ("priority was odd, v's AC was > w's AC
                             mu(v): " ^ (ac_format mu.(v)) ^ "
                             mu(w): " ^ (ac_format mu.(w)));
             )
             else (
                 res := (ac_least_above l h vprio mu.(w));
-                log_debug ("priority was odd, mu(v) <= mu(w) :. least AC above mu(w) returned");
+                if !verbosity >= 3 then log_debug ("priority was odd, mu(v) <= mu(w) :. least AC above mu(w) returned");
             )
         );
-        log_debug ("lift of "
+        if !verbosity >= 3 then log_debug ("lift of "
         ^ (ac_format mu.(v))
         ^ " and "
         ^ (ac_format mu.(w))
@@ -406,25 +403,25 @@ let solve' game =
     in
 
     (* START OF REFINEMENT PROCEDURE *)
-    log_info ("Init small progress measure..\n");
+    if !verbosity >= 2 then log_info ("Init small progress measure..\n");
     (* initialize the progress measure with minimal counters for all states *)
     let mu = Array.make n (ac_min l h) in
-    log_debug (pm_format mu);
+    if !verbosity >= 3 then log_debug (pm_format mu);
 
     (* create and initialize queue of dirty states
      * the queue itself ensures that each element occurs at most once. *)
-    let queue = SingleOccQueue.create () in
+    let queue = NodeQueue.create () in
     for i = 0 to n - 1 do
-        SingleOccQueue.add i queue;
+        NodeQueue.add i queue;
     done;
 
     (* update until queue is empty *)
-    log_info ("refining..");
-    while not (SingleOccQueue.is_empty queue) do
-        let v = SingleOccQueue.take queue in
+    if !verbosity >= 2 then log_info ("refining..");
+    while not (NodeQueue.is_empty queue) do
+        let v = NodeQueue.take queue in
         let vplayer = pg_get_owner game v in
         let succs = pg_get_successors game v in
-        log_verb ("Dequeued state: " ^ (string_of_int v)
+        if !verbosity >= 2 then log_verb ("Dequeued state: " ^ (string_of_int v)
                    ^ ". Owner: " ^ (plr_show vplayer)
                    ^ " successors: " ^ ns_format succs
         );
@@ -432,7 +429,7 @@ let solve' game =
         if ns_size succs > 0  (* only change mu if v has successors *)
         then (
             let candidate, candidate_lift = best_successor_lift mu v in
-            log_verb ("candidate "
+            if !verbosity >= 2 then log_verb ("candidate "
               ^ (nd_show candidate)
               ^ " with lift: " ^ (ac_format candidate_lift)
             );
@@ -440,17 +437,17 @@ let solve' game =
             if (candidate_lift != mu.(v))
             then (
                 mu.(v) <- candidate_lift;
-                log_verb ("Updating progress measure.");
-                log_debug (pm_format mu);
+                if !verbosity >= 2 then log_verb ("Updating progress measure.");
+                if !verbosity >= 3 then log_debug (pm_format mu);
                 let predecessors = (pg_get_predecessors game v) in
-                log_verb ("Enqueuing predecessors of "
+                if !verbosity >= 2 then log_verb ("Enqueuing predecessors of "
                   ^ (string_of_int v)
                   ^ " : " ^ (ns_format predecessors)
                 );
-                ns_iter (fun j -> SingleOccQueue.add j queue) predecessors;
+                ns_iter (fun j -> NodeQueue.add j queue) predecessors;
             )
             else (
-                log_debug ("candidate measure "
+                if !verbosity >= 3 then log_debug ("candidate measure "
                   ^ (ac_format candidate_lift)
                   ^ " is not bigger than current measure "
                   ^ (ac_format mu.(v))
@@ -459,24 +456,24 @@ let solve' game =
             );
         )
         else (
-        log_debug ("State " ^ (string_of_int v) ^ "has no successors");
+        if !verbosity >= 3 then log_debug ("State " ^ (string_of_int v) ^ "has no successors");
         );
     done;
 
-    log_verb ("Final progress measure: \n" ^ (pm_format mu));
+    if !verbosity >= 2 then log_verb ("Final progress measure: \n" ^ (pm_format mu));
 
     (* PREPARE OUTPUT *)
-    log_info ("extract winning set..");
+    if !verbosity >= 2 then log_info ("extract winning set..");
 
     (* Derive winning set from the SMP:
      * Odd wins all states with measure Top. *)
     let sol = sol_create game in
     for i = 0 to n - 1 do
-        log_debug ("Checking " ^ string_of_int i);
+        if !verbosity >= 3 then log_debug ("Checking " ^ string_of_int i);
         sol.(i) <- if mu.(i) = Top then plr_Odd else plr_Even;
     done;
 
-    log_info ("extract player 0 strategy..");
+    if !verbosity >= 2 then log_info ("extract player 0 strategy..");
     let strat = Array.make n nd_undef in
     for i = 0 to n - 1 do
         if ((pg_get_owner game i) = plr_Even)

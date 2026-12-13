@@ -1,7 +1,10 @@
+(* Contains policies/analyses that are not registered but kept for
+   reference; unused values are therefore allowed in this file. *)
+[@@@warning "-32"]
+
 open Stratimpralgs;;
 open Paritygame;;
 open Tcsset;;
-open Tcsbasedata;;
 open Univsolve;;
 open Tcsarray;;
 open Transformations;;
@@ -31,7 +34,7 @@ let multiple_edge_transformation game =
 			ns_iter (fun r ->
 				let r = ref r in
 				while (pg_get_priority game' !r < 0) do
-					r := ns_some (pg_get_successors game !r)
+					r := ns_random (pg_get_successors game !r)
 				done;
 				try
 					let q = TreeMap.find !r !s in
@@ -57,9 +60,9 @@ let multiple_edge_backtransformation game solution strategy =
 	  let pl = pg_get_owner game i in
 	  let tr = pg_get_successors game i in
 		if (pg_isDefined game i) && (solution.(i) = plr_undef) then (
-			solution.(i) <- solution.(ns_some tr);
+			solution.(i) <- solution.(ns_random tr);
 			if solution.(i) = pl
-			then strategy.(i) <- ns_some tr
+			then strategy.(i) <- ns_random tr
 		)
 	done
 
@@ -183,7 +186,6 @@ let improvement_policy_vorobyovordered game node_total_ordering
 
 
 let improvement_policy_vorobyovordered_init_edges game init_strat =
-	Random.self_init ();
 	let counter = ref 0 in
 	let ord = ref [] in
 	let edgearr = pg_map2 (fun i (pr, pl, tr, _, _) ->
@@ -214,7 +216,6 @@ let improvement_policy_randomizedbland game node_total_ordering ordering old_str
 
 	
 let improvement_policy_randomizedbland_init_edges game init_strat =
-	Random.self_init ();
 	let ord = ref [] in
 	pg_iterate (fun i (pr, pl, tr, _, _) ->
 		if pl = plr_Even && pr >= 0
@@ -274,7 +275,6 @@ let improvement_policy_vorobyov game node_total_ordering
 
 
 let improvement_policy_vorobyov_init_edges game init_strat =
-	Random.self_init ();
 	let counter = ref 0 in
 	let edgearr = pg_map2 (fun i (pr, pl, tr, _, _) ->
 		if pl = plr_Even && pr >= 0 then (
@@ -297,7 +297,7 @@ let vorobyov_map_multiplicity arr =
 	let a = Array.make !c (-1) in
 	let j = ref 0 in
 	Array.iter (fun (e, m) ->
-		for i = 1 to m do
+		for _i = 1 to m do
 			a.(!j) <- e;
 			incr j
 		done
@@ -306,7 +306,6 @@ let vorobyov_map_multiplicity arr =
 
 let policy_vorobyov_multiple_edges_init_edges game init_strat multiplicities =
 	let comb a b = Array.mapi (fun i x -> (x, b.(i))) a in
-	Random.self_init ();
 	let counter = ref 0 in
 	let edgearr = pg_map2 (fun i (pr, pl, tr, _, _) ->
 		if pl = plr_Even && pr >= 0 then (
@@ -386,7 +385,7 @@ let improvement_policy_all_randomly game node_total_ordering old_strategy valu =
 		  if strategy.(i) > -1 then (
                     let a = ns_filter (fun j -> cmp strategy.(i) j <= 0) (pg_get_successors game i) in
                     improvable := !improvable || (ns_size a > 1);
-                    strategy.(i) <- ns_some a;
+                    strategy.(i) <- ns_random a;
                     same := !same && (strategy.(i) = old_strategy.(i))
 		  )
 		done
@@ -395,15 +394,12 @@ let improvement_policy_all_randomly game node_total_ordering old_strategy valu =
 
 
 let strategy_improvement_single_randomly_policy game =
-	Random.self_init ();
 	strategy_improvement game initial_strategy_by_last_edge node_total_ordering_by_position (improvement_policy_no_user_data improvement_policy_single_randomly) () false "STRIMPR_SIRAND";;
 
 let strategy_improvement_single_node_edge_randomly_policy game =
-	Random.self_init ();
 	strategy_improvement_by_policy game (improvement_policy_no_user_data improvement_policy_single_node_edge_randomly) () false "STRIMPR_SINOED";;
 
 let strategy_improvement_all_randomly_policy game =
-	Random.self_init ();
 	strategy_improvement_by_policy game (improvement_policy_no_user_data improvement_policy_all_randomly) () false "STRIMPR_RANDOM";;
 
 

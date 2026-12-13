@@ -1,4 +1,3 @@
-open Tcsset ;; 
 (* open Paritygame ;; *)
 open Mucalculus ;;
     
@@ -169,11 +168,11 @@ let roadworks_verification_func arguments =
     print_string ("Usage: roadworksverificationgame n \n\n" ^
 		  "       where n = length of shared piece of road in segments (>= 1)\n\n")
   in
-  if (Array.length arguments > 1 || Array.length arguments < 1) then (show_help (); exit 1);
+  if (Array.length arguments > 1 || Array.length arguments < 1) then (show_help (); raise Generatorregistry.Invalid_arguments);
 
   (try
     length := int_of_string arguments.(0)
-  with _ -> (show_help (); exit 1));
+  with _ -> (show_help (); raise Generatorregistry.Invalid_arguments));
 
   RWVGame.build ()
 

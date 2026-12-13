@@ -44,7 +44,8 @@ val ns_exists  : (node -> bool) -> nodeset -> bool
 val ns_forall  : (node -> bool) -> nodeset -> bool			
 val ns_find    : (node -> bool) -> nodeset -> node
 val ns_max     : nodeset -> (node -> node -> bool) -> node
-val ns_some    : nodeset -> node (* returns a randomly chosen element from a node set *)
+val ns_some    : nodeset -> node (* returns some element of a non-empty node set, deterministically, in O(log n); raises Not_found on the empty set *)
+val ns_random  : nodeset -> node (* returns a uniformly random element of a non-empty node set, in O(n) *)
 val ns_first   : nodeset -> node (* return the smallest (by name) node in a node set *)
 val ns_last    : nodeset -> node (* return the greatest (by name) node in a node set *)
 
@@ -64,7 +65,7 @@ val ns_nodes   : nodeset -> node list
  * Warning: the types may become abstract in the future       *
  **************************************************************)
 
-type player 
+type player = private int   (* private: comparisons on players compile to integer comparisons *)
 type priority = int
 
 val plr_Even  : player
@@ -99,6 +100,11 @@ type paritygame
 
 val pg_create     : int -> paritygame
 val pg_init       : int -> (node -> (priority * player * node list * string option)) -> paritygame
+(* like pg_init, with the successors of a node given as an array. The array
+   may be unsorted and contain duplicates; it is used as it is (not copied)
+   if it is sorted and duplicate-free, so the caller must not modify it
+   afterwards. *)
+val pg_init_arrays : int -> (node -> (priority * player * node array * string option)) -> paritygame
 val pg_size	  : paritygame -> int
 val pg_node_count : paritygame -> int
 val pg_edge_count : paritygame -> int
@@ -115,6 +121,23 @@ val pg_get_priority     : paritygame -> node -> priority
 val pg_get_owner        : paritygame -> node -> player
 val pg_get_successors   : paritygame -> node -> nodeset
 val pg_get_predecessors : paritygame -> node -> nodeset
+
+(* Adjacency access without building node sets. Successor and predecessor
+   sets of games built with pg_init or the parser are sorted arrays, so these
+   are plain loops; pg_succ_count is O(1) for them. *)
+val pg_succ_count  : paritygame -> node -> int
+val pg_pred_count  : paritygame -> node -> int
+val pg_iter_succ   : (node -> unit) -> paritygame -> node -> unit
+val pg_iter_pred   : (node -> unit) -> paritygame -> node -> unit
+val pg_fold_succ   : ('a -> node -> 'a) -> 'a -> paritygame -> node -> 'a
+val pg_fold_pred   : ('a -> node -> 'a) -> 'a -> paritygame -> node -> 'a
+val pg_exists_succ : (node -> bool) -> paritygame -> node -> bool
+val pg_forall_succ : (node -> bool) -> paritygame -> node -> bool
+val pg_has_edge    : paritygame -> node -> node -> bool
+
+(* `pg_pack game' stores all successor and predecessor sets as sorted arrays;
+   useful after building a game edge by edge with pg_add_edge *)
+val pg_pack : paritygame -> unit
 
 val pg_set_priority     : paritygame -> node -> priority -> unit
 val pg_set_owner        : paritygame -> node -> player -> unit
@@ -166,6 +189,16 @@ val pg_sort                   : ((priority * player * nodeset * nodeset * string
 
 type solution = player array
 type strategy = node array
+
+(* A FIFO queue of nodes in which each node occurs at most once (like
+   Tcsqueue.SingleOccQueue, specialised to nodes) *)
+module NodeQueue : sig
+  type t
+  val create   : unit -> t
+  val is_empty : t -> bool
+  val take     : t -> node
+  val add      : node -> t -> unit
+end
 
 (* create solution spaces for a parity game *)
 val sol_create : paritygame -> solution                       (* initially, every node is won by player plr_undef *)
@@ -401,7 +434,7 @@ val compute_priority_reach_array': paritygame -> int array array
  * Dynamic Parity Game                                        *
  **************************************************************)
 
-type dynamic_paritygame = (priority * player * string option) Tcsgraph.DynamicGraph.dynamic_graph
+type dynamic_paritygame = (priority * player * string option) Pgdyngraph.DynamicGraph.dynamic_graph
 
 val paritygame_to_dynamic_paritygame: paritygame -> dynamic_paritygame
 

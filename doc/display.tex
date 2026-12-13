@@ -2,12 +2,13 @@
 \label{sec:viewing}
 
 \pgsolver can display parity games in two different ways: textually and graphically. The former
-can be invoked using the command-line option \texttt{-f}.
+can be invoked using the command-line option \texttt{-pg} (\texttt{--printsolvedgame}).
 \begin{verbatim}
-    ~/proj/pgsolver> bin/pgsolver -f 
+    ~/proj/pgsolver> pgsolver -global recursive -pg game.gm
 \end{verbatim}
-This results in a simple reprinting of the parity game to be solved at the end of \pgsolver's usual
-output. The format is the same as the input format described in the previous section.
+This results in a reprinting of the parity game at the end of \pgsolver's usual output, in the
+input format described in the previous section. If the game has been solved, each node owned by
+the winner of that node keeps only the edge chosen by the winning strategy.
 
 In order to display parity games graphically one needs the \texttt{graphviz} package, available for
 free from
@@ -20,7 +21,7 @@ a filename which tells \pgsolver to write the \texttt{dot} code into that file a
 Beware that you need to tell \pgsolver explicitly (how) to solve the game. If you omit this, \pgsolver
 will parse the input but not solve the game. However, this can be used to display the game as it is.
 \begin{verbatim}
-    ~/proj/pgsolver> bin/pgsolver -d graph.dot tests/test1.gm
+    ~/proj/pgsolver> pgsolver -d graph.dot game.gm
 \end{verbatim}
 Then, in order to view it, try
 \begin{verbatim}
@@ -29,7 +30,7 @@ Then, in order to view it, try
 \pgsolver can also display a game together with the winning information. This happens when you tell it
 to create \texttt{dot}-code for the game \emph{and} tell it to solve it.
 \begin{verbatim}
-    ~/proj/pgsolver> bin/pgsolver -global recursive -d graph.dot tests/test1.gm
+    ~/proj/pgsolver> pgsolver -global recursive -d graph.dot game.gm
 \end{verbatim}
 Again, the result can be viewed using
 \begin{verbatim}

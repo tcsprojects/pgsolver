@@ -44,7 +44,7 @@ let _ =
     Stratimprlocal2.register ();
     Stratimprovement.register ();
     Stratimprsat.register ();
-    Viasat.register ();
+    Smallprogsat.register ();
     Stratimpralgs.register ();
     Switch_cunningham.register ();
     Switch_globally_best.register ();

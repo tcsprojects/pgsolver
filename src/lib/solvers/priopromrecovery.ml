@@ -6,7 +6,7 @@
  * from:                                                                       *
  * M. Benerecetti, D. Dell'Erba, and F. Mogavero.                              *
  * Improving Priority Promotion for Parity Games,                              *
- * HVC 2016, LNCS 10028, Springer, pp. 1-17, 2016.                             *
+ * HVC 2016, LNCS 10028, Springer, pp. 117-133, 2016.                          *
  *                                                                             *
  ******************************************************************************)
 

@@ -1,3 +1,104 @@
+## v5.0
+
+Performance:
+
+- Parity games are stored as arrays (priority, owner, successors,
+  predecessors, description), and node sets as sorted integer arrays. The
+  attractor looks at each edge once.
+- The `recursive` solver (Zielonka) runs in place on the game, marking
+  subgames instead of copying them, and applies the universal
+  preprocessing (SCC decomposition, special games) only to the input game.
+  The old behaviour, preprocessing at every recursion level, is the solver
+  option `-el` (`--everylevel`), e.g. `pgsolver -global recursive -x "-el"`.
+- Players, nodes and node sets are compared as integers; there were
+  polymorphic comparisons in all solvers. Strategy improvement uses its
+  own integer-keyed graph and table modules.
+- Removed several quadratic steps, e.g. in `subgame_by_node_filter` and in
+  the single-player solver of the universal preprocessing.
+- A faster game parser, which also accepts Windows line endings. Games are
+  built from successor arrays, which are only sorted if necessary.
+- `pgsolver` prints the winning regions with one write per region; before,
+  every node was written and flushed separately, which took about a third
+  of the running time on a random game with 1,000,000 nodes.
+- Universal preprocessing: the SCC decomposition works on integer arrays
+  (same SCCs and order as before), subgames of SCCs are copied without
+  sorting, and priority compression handles each distinct priority once.
+- Games in which only one player has choices (in the universal
+  preprocessing and in `--verify`) are solved by SCC refinement, close to
+  linear time instead of quadratic: `recursive` solves modelcheckerladder
+  with 200,000 nodes in 1.0 s and elevatorvergm 7 in 1.4 s instead of
+  timing out after 30 s. The winning regions are the same as before, but
+  the strategies in such games can differ from those of 4.5.
+- Examples: a random game with 1,000,000 nodes is parsed and solved by
+  `recursive` in 5.0 s instead of 13.8 s; `stratimprove` on road5 takes
+  0.7 s instead of 5.8 s, `policyiter` on clique300 0.2 s instead of
+  3.3 s, `bigstep` on ladder10k 4.6 s instead of 12.2 s.
+- `optstratimprov` keeps its candidates in a priority queue instead of
+  rescanning all nodes at every step, and no longer copies estimation
+  vectors per edge (ladder10k 22 s -> 0.2 s, rg2k 11.9 s -> 0.6 s).
+  `stratimprloc2` and `stratimprlocal` compare path valuations from the most
+  relevant node down and stop at the first difference (`stratimprloc2`
+  ladder10k 10.9 s -> 0.2 s; `stratimprlocal` ladder2k > 60 s -> 8 s).
+  These three solvers return the same solutions as before.
+
+Changes for users of the library:
+
+- **The library is wrapped**: its modules are now submodules of `Pgsolver`,
+  e.g. `Pgsolver.Paritygame` and `Pgsolver.Parsers` instead of `Paritygame`
+  and `Parsers`. Code that uses the library needs `open Pgsolver` at the top
+  of each file, or the `Pgsolver.` prefix. This avoids clashes of generic
+  module names such as `Info`, `Basics` or `Parsers` with other libraries.
+- `Paritygame.player` is `private int`.
+- New functions on games: `pg_succ_count`, `pg_pred_count`, `pg_iter_succ`,
+  `pg_iter_pred`, `pg_fold_succ`, `pg_fold_pred`, `pg_exists_succ`,
+  `pg_forall_succ`, `pg_has_edge`, `pg_pack`, `pg_init_arrays`; the module
+  `Paritygame.NodeQueue`; `ns_random` for a random element of a node set.
+  `ns_some` now returns a fixed element instead of a random one.
+- `dynamic_paritygame` uses `Pgdyngraph.DynamicGraph`, which has the same
+  interface as tcs-lib's `Tcsgraph.DynamicGraph`.
+- Generators raise `Generatorregistry.Invalid_arguments` on wrong arguments
+  instead of exiting the program.
+- The library no longer seeds the random number generator; programs using
+  it must call `Random.self_init` or `Random.init` themselves.
+
+Bug fixes (all present in 4.5):
+
+- `smallprog` returned wrong winning regions and `succinctsmallprog` failed
+  with `Invalid_argument("Array.make")` on games in which every priority is
+  0, when run without the universal preprocessing.
+- `policyiter -sirr` (round robin) did not terminate on games in which
+  player 0 owns no node; the same for its lower-bound variant.
+
+Other changes:
+
+- The solver `viasat` is renamed to `smallprogsat` (short name `sps`,
+  before `vs`), in line with `stratimprsat`.
+- Games are written with the number of nodes in the header (`parity n;`
+  for nodes 0 to n-1), as the manual has said since 4.0; before, the tools
+  wrote the largest node identifier. The same for the `paritysol` header of
+  solutions. The parser only uses the number as a hint, so files of either
+  kind are read correctly.
+- PGSolver requires OCaml 4.12 or newer; it is tested with 4.12, 4.14
+  and 5.x.
+- `opam install pgsolver` and `dune install` install the programs
+  `pgsolver`, `pgsolver-generator`, `pgsolver-stratimprgen`,
+  `pgsolver-transformer`, `pgsolver-obfuscator`, `pgsolver-compressor`,
+  `pgsolver-combine` and `pgsolver-benchmark` (until 4.5 only the library was
+  installed). The manual uses these names.
+- `pgsolver-generator -x "<args>"` passes arguments that start with `-` to the
+  generator, e.g. `-gen elevatorvergm -x "-u 5"`.
+- `pgsolver -pg` without a solver prints the game instead of failing.
+- The README explains installation, usage, the game format and the tools.
+- `pgsolver` and `generator` have the option `--seed <n>` for reproducible
+  runs.
+- A regression test suite: `dune test` runs every solver on random games
+  and checks the results against each other and with the verifiers.
+- Removed the old `*_aux.ml` programs, the unused `philosophers` generator
+  and the dependency on `num`.
+- The licence text in LICENSE.md and the manual is the BSD 3-Clause
+  licence.
+
+
 ## v4.5
 
 - The apps `generator` (parity game generators, e.g. `generator --generator
@@ -16,7 +117,6 @@
 ## v4.4
 
 - Change from OASIS to DUNE
-- Change from OCAML 4 to OCAML 5
 
 
 ## v4.3

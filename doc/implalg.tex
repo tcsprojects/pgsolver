@@ -1,210 +1,153 @@
-\section{Implemented Algorithms}
+% !TEX root = main.tex
 
-We shortly describe the algorithms that are implemented in \pgsolver. The aim is 
-not to give a complete description of these algorithms.
-For details and an account of the theory behind them please follow the literature.
-We just give an idea of how these algorithms work, in order to be able to name
-implementation details and the optimisations that are carried out.
-%  Note that
-% they are all used as a backend to the universal solver only, i.e.\ they always
-% get given a parity game consisting of a single strongly connected component with
-% at least two different priorities and proper choices by both of the players.
+\section{Implemented Algorithms}
+\label{sec:algorithms}
+
+We give a brief description of the algorithms that are implemented in \pgsolver. 
+For details and an account of the theory behind we refer to the literature.
+
+The algorithms are grouped by the approach they take: decomposition into subgames using attractors
+(Sect.~\ref{sec:alg:attractor}), progress measures (Sect.~\ref{sec:alg:progress}), fixpoint
+computations (Sect.~\ref{sec:alg:fixpoint}), strategy improvement (Sect.~\ref{sec:alg:stratimpr}) and
+reductions to SAT (Sect.~\ref{sec:alg:sat}). Each algorithm comes with a table which also names the
+solver that implements it and is called via \texttt{pgsolver -global \nonterminal{solver}}, cf.\
+Chapter~\ref{chp:uguide}.
 
 For the terms describing the asymptotic time and space complexities of these
 algorithms we introduce the convention that $n$ denotes the number of nodes
 in a game, $e$ denotes the number of edges, and $d$ denotes the number of
-priorities.
+priorities. Where the literature gives no worst-case bound, the corresponding entry is omitted.
 
-\subsection{The Recursive Algorithm}
+
+\subsection{Algorithms Based on Attractors and Subgame Decomposition}
+\label{sec:alg:attractor}
+
+\subsubsection{The Recursive Algorithm}
 
 This algorithm falls out of the constructive determinacy proof for parity games
-due to Zielonka. It decomposes the game at hand to smaller ones recursively by
-simultaneous induction on the number of priorities and the number of nodes in the
+due to W.~Zielonka, who refined an earlier algorithm by R.~McNaughton. It is therefore also known by the
+name ``Zielonka algorithm'' or ``McNaughton-Zielonka algorithm''.
+
+It decomposes the game at hand to smaller
+ones recursively by simultaneous induction on the number of priorities and the number of nodes in the
 game. In the base cases, if the game only has one node or one priority, the winner
 and corresponding strategy can easily be obtained, in the latter case as a random
 strategy for example. In the other cases a winning strategy can be assembled out of
 strategies for smaller subgames and an attractor strategy for one of the players
 reaching the set of nodes with maximal priority in the game.
+
+Version 5.0 of \pgsolver introduced some major reworking of the algorithm. It works in-place now on 
+the input game and applies the universal optimisations (cf.\ Sect.~\ref{sec:universal}) only at the
+top-level. With the solver option \texttt{-el} (\texttt{--everylevel}), i.e.\ 
+\texttt{pgsolver -global recursive -x "-el"}, it optimises every 
+subgame in the recursive calls as well, which is how versions before 5.0 worked. But this generally
+slows the solving down.
 \begin{center}
   \begin{tabular}{|l|p{8cm}|}
     \hline
     \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Recursive Algorithm)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & W.~Zielonka\\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{TCS::Zielonka1998} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & R.~McNaughton, W.~Zielonka\\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{APAL::McNaughton1993} \cite{TCS::Zielonka1998} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{recursive} \\ \hline
     \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Decomposition into subgames with recursion on number
-                              of nodes and priorities \\ \hline
+                              of nodes and priorities. \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot n^d)$ \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(e \cdot n)$ \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
   \end{tabular}
 \end{center}
 
 
-% \subsection{The Recursive Preservation Algorithm}
-% This algorithm is inspired by the recursive algorithm due to Zielonka. First it determines the set of nodes
-% with greatest priority in the game. It removes the attractor of this set and determines recursively the
-% winning sets of the remaining game. But instead of throwing away the winning set of one of the players we
-% rescue as many dominions as possible by determining on which nodes the player still wins. This does not affect 
-% the worst-case complexities compared to the original recursive algorithm.
-% \begin{center}
-  % \begin{tabular}{|l|p{8cm}|}
-    % \hline
-    % \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Recursive Preservation Algorithm)} \\ \hline\hline
-    % \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & O.~Friedmann\\ \hline
-% %    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{TCS::Zielonka1998} \\ \hline
-    % \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Decomposition into subgames with recursion on number
-                              % of nodes and priorities by trying to keep as much computed information as possible\\ \hline
-    % \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot n^d)$ \\ \hline
-    % \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(e \cdot n)$ \\ \hline
-% %    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
-  % \end{tabular}
-% \end{center}
-
-
-\subsection{The Local Model Checking Algorithm}
-
-The only algorithm solving parity games locally in our collection is the $\mu$-calculus model checker
-due to Stevens and Stirling. Since a parity game can be regarded as the product of an unknown transition
-system and an unknown $\mu$-calculus formula (even though there may not exists such factors), this algorithm
-can also be used to solve parity games. It basically explores a game depth-first and whenever it reaches a 
-cycle it stops, storing the node starting the cycle along with a cycle progress measure as an \emph{assumption} 
-for the cycle-winning player. Then, the exploration is backtracked in the sense that if the losing player could 
-have made other moves they are again explored depth-first. If this leads to a cycle-win for the other player, the 
-whole process starts again, now with respect to the other player. Whenever the backtracking finally leads to the 
-starting node of a cycle the node is registered as a \emph{decision} for the player which basically can be seen 
-as being a preliminary winning node for the respective player. Additionally, if there are assumptions of the other 
-player for the respective node, these assumptions are dropped, and all depending assumptions and decisions are 
-invalidated.
+\subsubsection{The Dominion Decomposition Algorithm}
+This was the first deterministic subexponential algorithm for parity games. It refines
+the recursive algorithm. It first searches for small ($\leq \sqrt{2 \cdot n}$) dominions
+by simply building each small subset, checking whether it is closed w.r.t.\ player 0 or player 1 and if so
+checking whether the closed small subset is an $i$-dominion by using the original recursive algorithm. If
+it actually is a dominion the attractor is built and the complement subgame recursively solved. If there is
+no small dominion the algorithm switches to the original recursive algorithm (and searches for smaller
+dominions in subsequent recursive calls).
 \begin{center}
   \begin{tabular}{|l|p{8cm}|}
     \hline
-    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Model Checking Algorithm)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & P.~Stevens and C.~Stirling\\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{StevensStirling98} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Exploring the game depth-first, detecting cycles and backtracking subsequently for other possible moves \\ \hline
-%     \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & not given in the literature  \\ \hline
-%     \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & not given in the literature  \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Dominion Decomposition Algorithm)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & M.~Jurdzi{\'n}ski, M.~Paterson, and U.~Zwick\\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{JPZ06} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{dominiondec} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Brute-force search for small dominions with subsequent decomposition into subgames with recursion on number of nodes and priorities. \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $n^{\mathcal{O}(\sqrt{n})}$ \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(e \cdot n)$  \\ \hline
   \end{tabular}
 \end{center}
-There are no sensible estimations on the worst-case time and space complexities of this algorithm in the
-literature.
 
-\subsection{The Strategy Improvement Algorithm}
 
-The strategy improvement algorithm due to Jurdzi{\'n}ski and V\"oge picks a strategy for one of the two players, say for player 0, and computes a valuation of the strategy-induced subgame. This valuation is used to select a new strategy for player 0 by choosing transitions from player 0 choice points maximizing the valuation for the respective target node.
-
-The process of valuating the current strategy and subsequently picking a new one is iterated until all transitions of the new strategy are not assigned better valuations than the transitions of the former strategy. The final valuation is then used to infer winning sets and winning strategies for both players.
-
+\subsubsection{The Big-Step Algorithm}
+This algorithm refines the dominion decomposition algorithm by replacing the brute-force search for small
+dominions by a restricted run of the small progress measures algorithm (cf.\ Sect.~\ref{sec:alg:progress}).
+Basically, the sum of the entries in a small progress measure is limited by the size of the largest dominion
+that is searched for ($\sqrt[3]{n^2 \cdot d}$). Hence, the small progress measures algorithm identifies all
+dominions less or equal to that limit. If there is no small dominion the algorithm switches to the original
+recursive algorithm (and searches for smaller dominions in subsequent recursive calls).
 \begin{center}
   \begin{tabular}{|l|p{8cm}|}
     \hline
-    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Strategy Improvement Algorithm)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & M.~Jurdzi{\'n}ski and J.~V\"oge\\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{conf/cav/VogeJ00,SchVog00} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively improves an initialization strategy until it satisfies a winning-strategy-predicate \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(2^e \cdot n \cdot e)$ \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^2 + n \cdot \log d + e)$  \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Big-Step Algorithm)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & S.~Schewe\\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{Schewe/07/Parity} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{bigstep} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Small progress measures-based search for small dominions with subsequent decomposition into subgames with recursion on number of nodes and priorities. \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot n^{\frac{1}{3}d})$ \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}((e + d \cdot \log n) \cdot n)$  \\ \hline
   \end{tabular}
 \end{center}
 
 
-\subsection{The Optimal Strategy Improvement Method}
-This strategy improvement algorithm due to Schewe guarantees to select, in each improvement step, an optimal combination of local strategy modifications. The estimation produced in each iteration step are used to infer winning regions along with winning strategies for both players.
+\subsubsection{Priority Promotion}
+Like the recursive algorithm, priority promotion considers the priorities from the highest to the lowest
+one and computes attractors, but instead of solving subgames recursively it searches for a dominion
+directly. For the current priority $p$ it computes the \emph{region} of $p$: the attractor, for the
+player who benefits from $p$, of the nodes with priority $p$ in the part of the game that is not yet
+covered by regions of higher priorities. If the opponent can leave this region only to regions of higher
+priorities that are good for the same player, the region is a \emph{quasi-dominion}. It is then
+\emph{promoted}: merged with the lowest such higher region, whose attractor is recomputed, and the regions
+of all priorities below are reset. If the opponent cannot leave the region at all, it is a dominion. It
+and its attractor are removed from the game, and the search starts again on the rest. Otherwise the
+search continues with the next lower priority.
 
+Promotions can undo a lot of work because they reset lower regions. The variants address this.
+Delayed promotion postpones promotions that would reset many regions, the modified procedure PP+
+resets only the regions that a promotion actually invalidates, and region recovery keeps lower regions
+after a promotion as long as they remain valid and repairs them otherwise. Unlike all other solvers, the four
+procedures run on the input game without the universal optimisations (Sect.~\ref{sec:universal}). Each
+of them also exists as a version that is integrated with the universal solver like the other solvers.
 \begin{center}
   \begin{tabular}{|l|p{8cm}|}
     \hline
-    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Optimal Strategy Improvement Method)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & S. Schewe\\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{conf/csl/Schewe08} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively improves an estimation until a fixed point is reached \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot (\frac{n+d}{d})^d \cdot \log(\frac{n+d}{d}))$ \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^2)$  \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Priority Promotion)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & M.~Benerecetti, D.~Dell'Erba, and F.~Mogavero\\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{BenerecettiDM16a,BenerecettiDM16b,BenerecettiDM16c,BenerecettiDM18a,BenerecettiDM18b} \\ \hline
+    \rule[-14mm]{0mm}{19mm}{\bfseries Solver} & \texttt{prioprom} (priority promotion), \texttt{priopromplus} (PP+),
+                              \texttt{priopromdel} (delayed promotion), \texttt{priopromrec} (region recovery);
+                              each with a variant \texttt{\dots univ}, e.g.\ \texttt{priopromuniv} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Search for dominions by computing regions top-down and
+                              promoting quasi-dominions to higher priorities. \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n + e)$ \\ \hline
   \end{tabular}
 \end{center}
 
 
-\subsection{The Strategy Improvement by Reduction to Discounted Payoff Games}
-This algorithm translates the given parity game to a corresponding discounted payoff games and solves the latter
-by Puri's algorithm. The winning regions as well as winning strategies for the discounted payoff games directly
-correspond to those of the original parity game.
 
-\begin{center}
-  \begin{tabular}{|l|p{8cm}|}
-    \hline
-    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Strategy Improvement for DPGs)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & A.~Puri\\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{purithesis} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively improves an estimation until a fixed point is reached \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot (\frac{n+d}{d})^d \cdot \log(\frac{n+d}{d}))$ \\ \hline
-    %\rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^2)$  \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
-  \end{tabular}
-\end{center}
+\subsection{Algorithms Based on Progress Measures}
+\label{sec:alg:progress}
 
-\subsection{Probabilistic Strategy Improvement}
-A probabilistic strategy iteration method that has an subexponential upper bound on the number of expected iterations
-that are required to solve the game.
+\subsubsection{The Small Progress Measures Algorithm}
 
-\begin{center}
-  \begin{tabular}{|l|p{8cm}|}
-    \hline
-    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Probabilistic Strategy Improvement)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & H.~Bj{\"o}rklund and S.~Vorobyov \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{BjoerklundVorobyov/2007} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively improves an estimation until a fixed point is reached \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot (\frac{n+d}{d})^d \cdot \log(\frac{n+d}{d}))$ \\ \hline
-    %\rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^2)$  \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
-  \end{tabular}
-\end{center}
-
-\subsection{Probabilistic Strategy Improvement 2}
-Another probabilistic strategy iteration method that has an subexponential upper bound on the number of expected iterations
-that are required to solve the game.
-
-\begin{center}
-  \begin{tabular}{|l|p{8cm}|}
-    \hline
-    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Probabilistic Strategy Improvement 2)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & H.~Bj{\"o}rklund, S.~Sandberg and S.~Vorobyov \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{DBLP:conf/stacs/BjorklundSV03} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively improves an estimation until a fixed point is reached \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot (\frac{n+d}{d})^d \cdot \log(\frac{n+d}{d}))$ \\ \hline
-    %\rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^2)$  \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
-  \end{tabular}
-\end{center}
-
-\subsection{Local Strategy Improvement}
-A local version of the strategy iteration paradigm.
-
-\begin{center}
-  \begin{tabular}{|l|p{8cm}|}
-    \hline
-    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Local Strategy Improvement)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & O.~Friedmann and M.~Lange \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{fl-gandalf10,FriedmannL:JFCS:2011} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively improves an estimation until a fixed point is reached \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot (\frac{n+d}{d})^d \cdot \log(\frac{n+d}{d}))$ \\ \hline
-    %\rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^2)$  \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
-  \end{tabular}
-\end{center}
-
-\subsection{The Small Progress Measures Algorithm}
-
-The existence of a winning strategy for either of the players can be characterised be a condition
+The existence of a winning strategy for either of the players can be characterised by a condition
 that is local to the nodes of the parity game. Each node carries a tuple of values, and those values
-have to be larger than one or all of the values in successor nodes depending on the own of the node
+have to be larger than one or all of the values in successor nodes depending on the owner of the node
 and its priority. It can be shown that the values in a node can be bounded by a number depending on the
 nodes reachable from the one at hand.
 
-Jurdzi{\'n}ski suggest to find these values iteratively starting with 0 everywhere and increasing
-them whereever necessary to respect their relation. Non-existence of a winning strategy on certain parts
+M.~Jurdzi{\'n}ski suggested to find these values iteratively starting with 0 everywhere and increasing
+them wherever necessary. Non-existence of a winning strategy on certain parts
 of the game is found when the iteration tries to increase values beyond their pre-computed maxima.
 \begin{center}
   \begin{tabular}{|l|p{8cm}|}
@@ -213,9 +156,10 @@ of the game is found when the iteration tries to increase values beyond their pr
                     \\ \hline\hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & M.~Jurdzi{\'n}ski \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{Jurdzinski/00} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively increase lexicographically ordered tuples
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{smallprog} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively increase lexicographically ordered tuples.
                               \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(d\cdot e \cdot (\frac{n}{d})^{d/2})$ \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(d\cdot e \cdot (\frac{n}{\lfloor d/2 \rfloor})^{\lfloor d/2 \rfloor})$ \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(d\cdot n \cdot \log n)$ \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & tight computation of maximal values \\ \hline
   \end{tabular}
@@ -235,115 +179,315 @@ other player measuring the progress for him/her. Another possibility is to itera
 progress measures for both players in all nodes right away from the beginning.
 
 
-\subsection{The Small Progress Measures Reduction to SAT}
+\subsubsection{The Succinct Small Progress Measures Algorithm}
+This algorithm follows the same scheme as the small progress measures algorithm, but it encodes the
+progress measures succinctly: the tuple of a node is represented by a sequence of bit strings whose total
+length is logarithmic in the number of nodes. There are only quasi-polynomially many such measures,
+and lifting them iteratively as above solves the game in quasi-polynomial time and nearly linear
+space. It was one of the first quasi-polynomial algorithms for parity games, after the one by
+C.~S.~Calude et al.\ \cite{DBLP:conf/stoc/CaludeJKL017,CaludeJKLS22}.
 
-Since solving parity games is known to be in NP there must be a polynomial reduction to SAT, the
-satisfiability problem for propositional logic. Such a reduction is basically given by the small
-progress measures algorithm. Instead of iteratively computing values one lets a SAT solver find
-them. Since these values can be bounded, there is a finite number of bits representing these numbers,
-and these bits can be seen as propositional variables for the SAT solver. The necessary relations
-between the numbers are only less-than and less-than-or-equals, and it is not difficult to write down
-propositional formulas which describe such relations between natural numbers in terms of constraints
-on their bits.
+The implementation, contributed by P.~Totzke, computes the winning regions and a winning strategy for player
+0. It then solves the dual game on the winning region of player 1 in order to obtain a winning strategy for
+player 1, too.
+\begin{center}
+  \begin{tabular}{|l|p{8cm}|}
+    \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Succinct Small Progress Measures)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & M.~Jurdzi{\'n}ski and R.~Lazi{\'c} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{JurdzinskiL17} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{succinctsmallprog} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively increase succinctly encoded progress measures. \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $n^{\mathcal{O}(\log d)}$ \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(e + n \cdot \log n \cdot \log d)$ \\ \hline
+  \end{tabular}
+\end{center}
 
-Again, this is supposed to be a \emph{global} parity game solver. Hence, it has to report winning
-regions and strategies for both players. As said above, Jurdzi{\'n}ski's original characterisation of these
-in terms of small progress measures caters for one of the players only, and therefore needs space linear in
-$\lceil\frac{d}{2}\rceil$. In order to obtain strategies for both players one has to use the algorithm
-twice. The same holds for the symbolic execution by a reduction to SAT. The obvious choice here is to
-simply create constraints for two sets of progress measures. But then the reduction technically does not
-map into the satisfiability problem for propositional logic because the resulting formula is always
-satisfiable, and a satisfying variable assignment encodes both the partition into winning regions and the
-positional strategies.
+
+
+\subsection{Algorithms Based on Fixpoint Computations}
+\label{sec:alg:fixpoint}
+
+\subsubsection{The Local Model Checking Algorithm}
+
+%The only algorithm solving parity games locally in our collection is the $\mu$-calculus model checker
+%due to Stevens and Stirling. Since 
+A parity game can be regarded as the product of an unknown transition
+system and an unknown $\mu$-calculus formula (even though there may not exist such factors). This makes
+an algorithm, originally given as a model checking algorithm for the modal $\mu$-calculus by P.~Stevens and
+C.~Stirling, applicable to solve parity games as well. 
+
+It explores a game in a depth-first manner and whenever it reaches a
+cycle it stops, storing the node starting the cycle along with a cycle progress measure as an \emph{assumption}
+for the cycle-winning player. Then, the exploration is backtracked in the sense that if the losing player could
+have made other moves they are again explored depth-first. If this leads to a cycle-win for the other player, the
+whole process starts again, now with respect to the other player. Whenever the backtracking finally leads to the
+starting node of a cycle the node is registered as a \emph{decision} for the player which can be seen
+as being a preliminary winning node for the respective player. Additionally, if there are assumptions of the other
+player for the respective node, these assumptions are dropped, and all depending assumptions and decisions are
+invalidated.
+\begin{center}
+  \begin{tabular}{|l|p{8cm}|}
+    \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Model Checking Algorithm)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & P.~Stevens and C.~Stirling\\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{StevensStirling98} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{modelchecker} (global and local) \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Exploring the game depth-first, detecting cycles and backtracking subsequently for other possible moves. \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(e + n \cdot d)$ plus the memorised decisions \\ \hline
+  \end{tabular}
+\end{center}
+The literature gives no estimation of the worst-case running time, which is exponential. A bound on the
+space can be derived as follows. The current play is kept on a stack. Since the exploration stops as soon
+as a node repeats, the stack holds at most $n$ positions. Each of them carries an index that has at most one
+entry per priority, so the stack needs space $\mathcal{O}(n \cdot d)$, and $\mathcal{O}(e + n \cdot d)$
+together with the game. In addition, the algorithm memorises decisions, each consisting of a node and an
+index. Decisions are invalidated but not deleted, and their number is only bounded by the number of
+exploration steps. Hence, the implementation has no polynomial space bound in the worst case.
+
+
+\subsubsection{The Fixpoint-Iteration Algorithm}
+The winning region of player 0 can be defined by a formula of the modal $\mu$-calculus due to I.~Walukiewicz
+\cite{Walukiewicz96,Walukiewicz02},
+with one fixpoint variable for every priority: least fixpoints for odd and greatest fixpoints for even
+priorities, nested according to the priorities. The fixpoint-iteration algorithm computes the value of
+this formula on the game directly by nested Kleene iteration, i.e.\ by evaluating the formula as a
+model checker would. It thus avoids the decomposition into subgames that the recursive algorithm
+performs. The implementation follows F.~Bruse, M.~Falk and M.~Lange \cite{BruseFL14}: intermediate results of inner fixpoints are
+reused where monotonicity allows, instead of restarting the inner iterations every time, and winning
+strategies for both players are extracted from the iteration.
+\begin{center}
+  \begin{tabular}{|l|p{8cm}|}
+    \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Fixpoint Iteration)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & F.~Bruse, M.~Falk, and M.~Lange\\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{BruseFL14} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{fpiter} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Nested fixpoint iteration of a $\mu$-calculus formula describing the winning regions. \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot n^d)$ \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(e + d \cdot n)$ \\ \hline
+  \end{tabular}
+\end{center}
+
+
+
+\subsection{Algorithms Based on Strategy Improvement}
+\label{sec:alg:stratimpr}
+
+Strategy improvement (also called strategy iteration or policy iteration) starts with an arbitrary
+strategy for one player, computes a valuation of the nodes that describes how good this strategy is
+against the best counter-strategy, and then switches the strategy in some nodes to successors with a
+better valuation. This is repeated until no switch improves the strategy; the final strategy is optimal,
+and the winning regions and winning strategies can be read off from the final valuation. Algorithms of
+this kind differ in the valuations they use and in the \emph{improvement rule} that selects the switches
+in each iteration.
+
+\subsubsection{The Strategy Improvement Algorithm}
+
+The strategy improvement algorithm due to M.~Jurdzi{\'n}ski and J.~V\"oge picks a strategy for one of the two players,
+say for player 0, and computes a valuation of the strategy-induced subgame. This valuation is used to select a new
+strategy for player 0 by choosing transitions from player 0 choice points maximising the valuation for the
+respective target node.
+
+The process of valuating the current strategy and subsequently picking a new one is iterated until all transitions
+of the new strategy are not assigned better valuations than the transitions of the former strategy. The final
+valuation is then used to infer winning sets and winning strategies for both players.
+\begin{center}
+  \begin{tabular}{|l|p{8cm}|}
+    \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Strategy Improvement Algorithm)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & M.~Jurdzi{\'n}ski and J.~V\"oge\\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{conf/cav/VogeJ00,SchVog00} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{stratimprove} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively improves an initialisation strategy until it satisfies a winning-strategy-predicate. \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(2^e \cdot n \cdot e)$ \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^2 + n \cdot \log d + e)$  \\ \hline
+  \end{tabular}
+\end{center}
+The algorithm switches all improving edges in every iteration. O.~Friedmann showed that it needs
+exponentially many iterations in the worst case \cite{FriedmannSI09}, cf.\ the exponential strategy
+improvement games in Chapter~\ref{chp:benchmarks}.
+
+Strategy improvement originates in policy iteration for Markov decision processes due to
+R.~A.~Howard \cite{Howard60} and its extension to stochastic games by A.~J.~Hoffman and R.~M.~Karp
+\cite{HoffmanK66}. A.~Puri was the first to apply it to parity games, by reducing them to discounted payoff
+games \cite{purithesis}, cf.\ the algorithm below. The algorithm of J.~V\"oge and M.~Jurdzi{\'n}ski was the
+first \emph{discrete} strategy improvement algorithm: it works on the parity game directly and uses
+combinatorial valuations instead of real-valued payoffs.
+
+
+\subsubsection{The Optimal Strategy Improvement Method}
+This strategy improvement algorithm due to S.~Schewe guarantees to select, in each improvement step, an optimal
+combination of local strategy modifications. The estimations produced in each iteration step are used to infer
+winning regions along with winning strategies for both players.
+\begin{center}
+  \begin{tabular}{|l|p{8cm}|}
+    \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Optimal Strategy Improvement Method)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & S.~Schewe\\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{conf/csl/Schewe08} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{optstratimprov} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively improves an estimation until a fixed point is reached. \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e \cdot (\frac{n+d}{d})^d \cdot \log(\frac{n+d}{d}))$ \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^2)$  \\ \hline
+  \end{tabular}
+\end{center}
+
+
+\subsubsection{The Strategy Improvement by Reduction to Discounted Payoff Games}
+This algorithm translates the given parity game to a corresponding discounted payoff game and solves the latter
+by the algorithm of A.~Puri. The winning regions as well as winning strategies for the discounted payoff games directly
+correspond to those of the original parity game.
+\begin{center}
+  \begin{tabular}{|l|p{8cm}|}
+    \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Strategy Improvement for DPGs)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & A.~Puri\\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{purithesis} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{stratimprdisc} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Iteratively improves an estimation until a fixed point is reached \\ \hline
+  \end{tabular}
+\end{center}
+
+
+\subsubsection{Policy Iteration with Different Improvement Rules}
+The solver \texttt{policyiter} implements strategy improvement with the valuations of M.~Jurdzi{\'n}ski and J.~V\"oge and a
+choice of improvement rules. The rule is selected with a solver option, e.g.\
+\texttt{pgsolver -global policyiter -x "-sf"}; \texttt{-x "--help"} lists all of them. Without an option it
+uses the switch-all rule, like \texttt{stratimprove}. The rules include the following.
+\begin{itemize}
+\item Deterministic rules: switch-all (\texttt{-sa}), which switches every improvable node to its best
+      successor; switch-best (\texttt{-sb}), which applies the best combination of switches; N.~Zadeh's
+      least-entered rule (\texttt{-sf}); W.~H.~Cunningham's round-robin rule (\texttt{-sirr}); and rules that
+      depend on the history of the iteration, e.g.\ least recently entered (\texttt{-slre}) and least
+      recently basic (\texttt{-slrb}).
+\item Randomised rules: the random-facet rule (\texttt{-rf}, with the variants \texttt{-rfo} and
+      \texttt{-drf}), which is the basis of the subexponential algorithms of H.~Bj{\"o}rklund, S.~Sandberg and
+      S.~Vorobyov \cite{DBLP:conf/stacs/BjorklundSV03} and H.~Bj{\"o}rklund and S.~Vorobyov \cite{BjoerklundVorobyov/2007};
+      random edge (\texttt{-re}); a randomised version of R.~G.~Bland's rule (\texttt{-rb}); and switching
+      every improving edge with probability $\frac{1}{2}$ (\texttt{-sh}).
+\item J.~Fearnley's snare memorisation (\texttt{-sm}), which remembers the structures that made earlier
+      switches profitable \cite{Fearnley10}, and some experimental rules (\texttt{-ssi}, \texttt{-lsi},
+      \texttt{-sibe}, \texttt{-siwo}, \texttt{-swint}, \texttt{-swintx}).
+\end{itemize}
+The expected number of iterations with the random-facet rule is subexponential, namely
+$2^{\mathcal{O}(\sqrt{n \log n})}$.
+For most of the other rules, exponential or subexponential lower bounds are known
+\cite{FriedmannSI09,FriedmannHZ11,Friedmann11}. The tool \texttt{pgsolver-stratimprgen} generates the
+corresponding families of games, for example \texttt{switchallexp}, \texttt{zadehexp},
+\texttt{cunninghamexp}, \texttt{randomfacetsubexp} or \texttt{fearnleysubexp}; the options \texttt{-sirrse} and \texttt{-sfse}
+select the round-robin and Zadeh's rule with the tie-breaking used in the lower-bound proofs.
+\begin{center}
+  \begin{tabular}{|l|p{8cm}|}
+    \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Policy Iteration)} \\ \hline\hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Author(s)} & J.~V\"oge, M.~Jurdzi{\'n}ski, N.~Zadeh, W.~H.~Cunningham, R.~G.~Bland,
+                              H.~Bj{\"o}rklund, S.~Sandberg, S.~Vorobyov, J.~Fearnley, and others \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Literature} & \cite{conf/cav/VogeJ00,DBLP:conf/stacs/BjorklundSV03,BjoerklundVorobyov/2007,Fearnley10,FriedmannSI09,FriedmannHZ11,Friedmann11} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{policyiter} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Strategy improvement with a selectable rule for choosing the switches \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Time complexity} & depends on the rule; $2^{\mathcal{O}(\sqrt{n \log n})}$ expected for random facet \\ \hline
+  \end{tabular}
+\end{center}
+
+
+\subsubsection{Local Strategy Improvement}
+A local version of the strategy iteration paradigm. Given a node, it only explores the part of the game that is
+needed to determine the winner of this node, and it improves strategies on the explored part only. It
+terminates as soon as the winner of the given node is known, which can happen long before the whole game has
+been explored. It can also be used as a global solver.
+\begin{center}
+  \begin{tabular}{|l|p{8cm}|}
+    \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Local Strategy Improvement)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & O.~Friedmann and M.~Lange \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{fl-gandalf10,FriedmannL:JFCS:2011} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{stratimprlocal}, \texttt{stratimprloc2} (global and local) \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Strategy improvement on the part of the game that is explored from a given node \\ \hline
+  \end{tabular}
+\end{center}
+
+
+
+\subsection{Reductions to SAT}
+\label{sec:alg:sat}
+
+Solving parity games is in NP, so it can be polynomially reduced to SAT, the
+satisfiability problem for propositional logic, in order to leverage the power of modern SAT solvers. 
+\pgsolver contains three such reductions. They pass the
+resulting formula to a SAT solver, which can be selected with the option \texttt{--changesat}, cf.\
+Chapter~\ref{chp:uguide}.
+
+As these are \emph{global} parity game solvers, they have to report winning regions and strategies for both
+players. Therefore, the formulas constrain strategies for both players at once. Technically, this does not
+constitute a reduction to SAT as the resulting formulas are always satisfiable: a
+satisfying variable assignment encodes both the partition into winning regions and the positional
+strategies.
+
+\subsubsection{The Small Progress Measures Reduction to SAT}
+
+Such a reduction is basically given by the small progress measures algorithm. Instead of iteratively computing
+values one lets a SAT solver find them. Since these values can be bounded, there is a finite number of bits
+representing these numbers, and these bits can be seen as propositional variables for the SAT solver. The
+necessary relations between the numbers are only less-than and less-than-or-equals, and it is a standard 
+exercise to write down propositional formulas encoding such relations between natural numbers in terms of 
+Boolean constraints on their bits.
+
+M.~Jurdzi{\'n}ski's original characterisation in terms of small progress measures caters for one of the players only,
+and therefore needs space linear in $\lceil\frac{d}{2}\rceil$. In order to obtain strategies for both players the
+reduction simply creates constraints for two sets of progress measures.
 \begin{center}
   \begin{tabular}{|l|p{8cm}|}
     \hline
     \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Small Progress Measures Reduction to SAT)} \\ \hline\hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & M.~Lange \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{lange-gdv05} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{smallprogsat} \\ \hline
     \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Symbolic encoding in propositional logic of the
-                               small progress measure algorithm \\ \hline
+                               small progress measure algorithm. \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(e\cdot d)$ + running time of the SAT solver \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(e\cdot d)$ + space needed by the SAT solver  \\ \hline
   \end{tabular}
 \end{center}
-% The SAT solver that is currently used is the library version of \textsc{zChaff} \cite{Moskewicz2001a},
-% a high-performance and state-of-the-art program for that purpose.
 
 
+\subsubsection{The Direct Reduction to SAT}
 
-
-\subsection{The Direct Reduction to SAT}
-
-This formalises in propositional logics the existing of strategies and requires them to be winning
-by checking that every cycle which is reached by following the strategy for one of the players sees
-has a greatest priority which is good for that player. As with the previous reduction, the resulting
-formula is always satisfiable.  
+This formalises in propositional logic the existence of strategies and requires them to be winning
+by checking that every cycle which is reached by following the strategy for one of the players,
+has a greatest priority which is good for that player.
 \begin{center}
   \begin{tabular}{|l|p{8cm}|}
     \hline
     \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Direct Reduction to SAT)} \\ \hline\hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & O.~Friedmann \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{lange-gdv05} \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{satsolve} \\ \hline
     \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Symbolic encoding in propositional logic of the
-                               a direct predicate \\ \hline
+                               winning-strategy predicate. \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(n^3)$ + running time of the SAT solver \\ \hline
     \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^3)$ + space needed by the SAT solver  \\ \hline
   \end{tabular}
 \end{center}
 
 
+\subsubsection{The Strategy Improvement Reduction to SAT}
 
-
-\subsection{The Dominion Decomposition Algorithm}
-This algorithm is the first deterministic subexponential algorithm for parity games. It basically refines
-the recursive algorithm due to Zielonka. First, one searches for small ($\leq \sqrt{2 \cdot n}$) dominions
-by simply building each small subset, checking whether it is closed w.r.t.\ player 0 or player 1 and if so
-checking whether the closed small subset is an $i$-dominion by using the original recursive algorithm. If
-it actually is a dominion the attractor is built and the complement subgame recursively solved. If there is
-no small dominion the algorithm switches to the original recursive algorithm (and searches for smaller
-dominions in subsequent recursive calls).
+This reduction encodes the end result of strategy improvement instead of the existence of winning
+strategies. The formula describes strategies for both players together with the path sets of the
+valuation of M.~Jurdzi{\'n}ski and J.~V\"oge, and it requires that neither player can improve their strategy
+with respect to this valuation. A pair of strategies with this property is optimal, so a satisfying
+assignment yields the winning regions and winning strategies. Before encoding, the game is transformed
+into an alternating game with at most $2n$ nodes in which every cycle can be left towards one of two
+sink nodes.
 \begin{center}
   \begin{tabular}{|l|p{8cm}|}
     \hline
-    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Dominion Decomposition Algorithm)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & M.~Jurdzi{\'n}ski, M. Paterson, and U. Zwick\\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{JPZ06} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Brute-force search for small dominions with subsequent decomposition into subgames with recursion on number of nodes and priorities \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $n^{O(\sqrt{n})}$ \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(e \cdot n)$  \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
+    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Strategy Improvement Reduction to SAT)} \\ \hline\hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & O.~Friedmann \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Solver} & \texttt{stratimprsat} \\ \hline
+    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Symbolic encoding in propositional logic of a pair of
+                               optimal strategies for strategy improvement. \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $\mathcal{O}(n^3)$ + running time of the SAT solver \\ \hline
+    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}(n^3)$ + space needed by the SAT solver  \\ \hline
   \end{tabular}
 \end{center}
-
-
-
-
-
-
-\subsection{The Big-Step Algorithm}
-This algorithm refines the dominion decomposition algorithm by replacing the brute-force search for small 
-dominions by a restricted run of the small progress measures algorithm. Basically, the sum of the entries 
-in a small progress measure is limited by the size of the largest dominion that is searched for 
-($\sqrt[3]{n^2 \cdot d}$). Hence, the small progress measures algorithm identifies all dominions less or 
-equal to that limit. If there is no small dominion the algorithm switches to the original recursive algorithm 
-(and searches for smaller dominions in subsequent recursive calls).
-\begin{center}
-  \begin{tabular}{|l|p{8cm}|}
-    \hline
-    \multicolumn{2}{l}{\rule[-3mm]{0mm}{8mm}\quad \bfseries Algorithm \nextalg\ (Big-Step Algorithm)} \\ \hline\hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Author(s)} & S. Schewe\\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Literature} & \cite{Schewe/07/Parity} \\ \hline
-    \rule[-8mm]{0mm}{13mm}{\bfseries Short description} & Small progress measures-based search for small dominions with subsequent decomposition into subgames with recursion on number of nodes and priorities \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Time complexity} & $O(e \cdot n^{\frac{1}{3}d})$ \\ \hline
-    \rule[-3mm]{0mm}{8mm}{\bfseries Space complexity} & $\mathcal{O}((e + d \cdot \log n) \cdot n)$  \\ \hline
-%    \rule[-3mm]{0mm}{8mm}{\bfseries Optimisations} & none \\ \hline
-  \end{tabular}
-\end{center}
-
-
-
-%%% Local Variables:
-%%% mode: latex
-%%% TeX-master: "main"
-%%% End:

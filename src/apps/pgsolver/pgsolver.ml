@@ -1,3 +1,4 @@
+open Pgsolver
 open Basics ;;
 open Tcsargs;;
 open Tcslist;;
@@ -29,10 +30,7 @@ struct
 
   let solonly = ref false
   let set_verbosity i = if i >=0 && i <= 3 then verbosity := i
-  let be_quiet _ = set_verbosity 0
   let be_solonly _ = set_verbosity 0; solonly := true
-  let be_verbose _ = set_verbosity 2
-  let be_very_verbose _ = set_verbosity 3
 
   let make_dotty_graph = ref false
   let dotty_file = ref ""
@@ -75,7 +73,11 @@ struct
   let genargs = ref ""
   let printsolverinfo = ref false
 
-  let speclist =  [ (["-v"], Int(set_verbosity),
+  let seed = ref None
+
+  let speclist =  [(["--seed"], Int(fun i -> seed := Some i),
+                      "<n>\n     initialise the random number generator with <n>, for reproducible runs of random generators and randomised solvers");
+                    (["-v"], Int(set_verbosity),
                       "<level>\n     sets the verbosity level, valid arguments are 0 (quiet), 1 (default), 2 (verbose) and 3 (very verbose)");
 (*                   (["--verbose"], Unit(be_verbose), "\n     causes the program to be verbose, same as `-v 2'");
                    (["--quiet"], Unit(be_quiet), "\n     causes the program to be quiet, same as `-v 0'");
@@ -148,10 +150,10 @@ end ;;
 open CommandLine ;;
 
 let _ =
-  Random.self_init ();
   init_message_timing ();
   SimpleArgs.parsedef speclist (fun f -> set_input_file f) (header ^ "Usage: pgsolver [options] [infile]\n" ^
                                               "Solves the parity game given in <infile>. If this argument is omitted it reads a game from STDIN.\n\nOptions are");
+  (match !seed with Some i -> Random.init i | None -> Random.self_init ());
 
   (Univsolve.universal_solve_global_options := fun gen_stat verb -> {
 	generate_statistics = gen_stat ;
@@ -203,7 +205,8 @@ let _ =
   | YesGenerator (ident, gen) -> (
 	  message 1 (fun _ -> "Generating " ^ ident ^ " with arguments '" ^ !genargs ^ "'... ");
 	  let timobj = SimpleTiming.init true in
-	  let game = gen (Array.of_list (Tcsstrings.StringUtils.explode !genargs ' ')) in
+	  let game = try gen (Array.of_list (Tcsstrings.StringUtils.explode !genargs ' '))
+	             with Generatorregistry.Invalid_arguments -> exit 1 in
 	  SimpleTiming.stop timobj;
 	  message 1 (fun _ -> (SimpleTiming.format timobj) ^ "\n");
 	  game
@@ -268,18 +271,17 @@ let _ =
 		   ) solution;
 
 	  if (!print_strategies) then (
-		  let first = ref false in
 		  message 1 (fun _ -> "\nPlayer 0 wins from nodes:\n  ");
 		  message 1 (fun _ -> "{");
-		  first := true;
-		  List.iter (fun i -> message 1 (fun _ -> (if !first then "" else ", ") ^ nd_show i); first := false) !win0;
+		  (* one message: every message is flushed *)
+		  message 1 (fun _ -> String.concat ", " (List.map nd_show !win0));
 		  message 1 (fun _ -> "}\n");
 		  message 1 (fun _ -> "with strategy\n  ");
 		  message 1 (fun _ -> "[" ^ String.concat "," (List.rev !str0) ^ "]\n\n");
 		  message 1 (fun _ -> "Player 1 wins from nodes:\n  ");
 		  message 1 (fun _ -> "{");
-		  first := true;
-		  List.iter (fun i -> message 1 (fun _ -> (if !first then "" else ", ") ^ nd_show i); first := false) !win1;
+		  (* one message: every message is flushed *)
+		  message 1 (fun _ -> String.concat ", " (List.map nd_show !win1));
 		  message 1 (fun _ -> "}\n");
 		  message 1 (fun _ -> "with strategy\n  ");
 		  message 1 (fun _ -> "[" ^ String.concat "," (List.rev !str1) ^ "]\n");
@@ -287,7 +289,10 @@ let _ =
 
 	  if !make_dotty_graph then Paritygame.to_dotty_file game solution strategy !dotty_file;
 
-	  if !format_game then Paritygame.print_game (Paritygame.subgame_by_strat game strategy);
+	  if !format_game then
+	    (* without a solver there is no strategy: print the game unchanged *)
+	    Paritygame.print_game (if Array.length strategy = Paritygame.pg_size game
+	                           then Paritygame.subgame_by_strat game strategy else game);
 
 	  if !solonly then Paritygame.print_solution_strategy_parsable solution strategy;
 

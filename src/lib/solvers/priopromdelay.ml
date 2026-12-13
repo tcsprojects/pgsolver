@@ -14,8 +14,6 @@ open Basics;;
 open Paritygame;;
 open Univsolve;;
 open Paritygamebitset;;
-open FSet;;
-open FMap;;
 
 let not_none = function
     None -> false

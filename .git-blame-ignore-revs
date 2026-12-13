@@ -1,0 +1,6 @@
+# Commits that only reformat files; `git blame` skips them when
+# blame.ignoreRevsFile is set to this file (GitHub does this automatically):
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: convert all text files to LF line endings
+30a976ceb154b0e44c2ef69a65773fa40a568a33

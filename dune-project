@@ -1,6 +1,6 @@
 (lang dune 3.18)
 (name pgsolver)
-(version 4.5)
+(version 5.0)
 
 (generate_opam_files true)
 
@@ -12,9 +12,8 @@
  (synopsis "A collection of tools for generating, manipulating and - most of all - solving parity games")
  (description "A collection of tools for generating, manipulating and - most of all - solving parity games.")
  (depends
-   (ocaml (>= 4.8))
+   (ocaml (>= 4.12))
    dune
-   num
    (tcs-lib (>= 0.6))
    extlib
    (ocaml-sat-solvers (>= 0.8))

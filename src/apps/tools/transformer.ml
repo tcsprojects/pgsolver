@@ -1,6 +1,6 @@
+open Pgsolver
 open Arg ;;
 open Tcsargs;;
-open Paritygame;;
 
 module CommandLine =
 struct
@@ -39,7 +39,7 @@ open CommandLine ;;
 
 
 let _ =
-  SimpleArgs.parsedef speclist (fun f -> input_file := f) (header ^ "Usage: transformer [options] [infile]\n" ^
+  SimpleArgs.parsedef speclist (fun f -> input_file := f) (header ^ "Usage: pgsolver-transformer [options] [infile]\n" ^
                                               "Transforms the parity game given in <infile>. If this argument is omitted it reads a game from STDIN.\n\nOptions are");
 
   let in_channel = if !input_file = "" then stdin else open_in !input_file in

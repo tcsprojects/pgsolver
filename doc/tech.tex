@@ -1,8 +1,10 @@
+% !TEX root = main.tex
+
 \section{Technicalities}
 
 \subsection{Parity Games}
 
-A \emph{parity game} is a tuple $G = (V,V_0,V_1,E,\Omega)$ where $(V,E)$ forms a directed graph
+A \emph{parity game} is a tuple $G = (V,V_0,V_1,E,\Omega)$ where $(V,E)$ is a directed graph
 whose node set is partitioned into $V = V_0 \cup V_1$ with $V_0 \cap V_1 = \emptyset$, and
 $\Omega : V \to \Nat$ is the \emph{priority function} that assigns to each node a natural number
 called the \emph{priority} of the node. We assume the underlying graph to be total, i.e.\ for every
@@ -30,21 +32,21 @@ $1$ attempts the converse.
 % where $rew_i(p) := p$ if $p \equiv_2 i$ and $rew_i(p) := -p$ otherwise.
 % \TODO{Paragraph nach hinten}
 
-In the following we will restrict ourselves to finite parity games. It is easy to see that in a finite
-parity game the winner of a play is determined uniquely since the range of $\Omega$ must necessarily
+Here we restrict ourselves to finite parity games. In a finite parity game $G = (V,V_0,V_1,$ $E,\Omega)$ 
+the winner of a play is determined uniquely since the range of $\Omega$ must necessarily
 be finite as well. Technically, we are considering so-called max-parity games. There is also the
 min-parity variant in which the winner is determined by the parity of the \emph{least} priority occuring
-infinitely often. On finite graphs, though, these two games are equivalent in the sense that a max-parity
+infinitely often. On finite graphs, though, the two kinds are equivalent because a max-parity
 game $G = (V,V_0,V_1,E,\Omega)$ can be converted into a min-parity game $G' = (V,V_0,V_1,E,\Omega')$
 whilst preserving important notions like winning regions, strategies, etc. Simply let $p$ an even upper
 bound on all the priorities $\Omega(v)$ for any $v \in V$. Then define $\Omega'(v) := p - \Omega(v)$.
-This construction also works the other way round, i.e.\ in order to transform a min-parity into a
+This construction also works the other way round, i.e.\ it transforms a min-parity into a
 max-parity game.
 
 A \emph{strategy} for player $i$ is a partial function $\sigma: V^*V_i \to V$, s.t.\ for all sequences
 $v_0 \ldots v_n$ with $v_{i+1} \in v_iE$ for all $j=0,\ldots,n-1$, and all $v \in V_i$:
-$\sigma(v_0\ldots v_n) \in v_nE$. That is, a strategy for player $i$ assigns to every finite path through
-$G$ that ends in $V_i$ a successor of the ending node. A play $v_0 v_1 \ldots$ \emph{conforms} to a strategy
+$\sigma(v_0\ldots v_n) \in v_nE$. That is, a strategy for player $i$ assigns, to every finite path through
+$G$ that ends in $V_i$, a successor of the ending node. A play $v_0 v_1 \ldots$ \emph{conforms} to a strategy
 $\sigma$ for player $i$ if for all $j \in \Nat$ we have: if $v_j \in V_i$ then 
 $v_{j+1} = \sigma(v_0\ldots v_j)$.
 Intuitively, conforming to a strategy means to always make those choices that are prescribed by the strategy.
@@ -52,16 +54,12 @@ A strategy $\sigma$ for player $i$ is a \emph{winning strategy} starting in some
 every play that conforms to this strategy and begins in $v$. We say that player $i$ \emph{wins} the game $G$
 starting in $v$ iff he/she has a winning strategy for $G$ starting in $v$.
 
-With $G$ we associate two sets $W_0,W_1 \subseteq V$ with the following definition. $W_i$ is the set of
-all nodes $v$ s.t.\ player $i$ wins the game $G$ starting in $v$. We write $W_i^G$ in order to name the parity 
+With $G$ we associate two sets $W_0,W_1 \subseteq V$: $W_i$ contains all nodes $v$ s.t.\ player $i$ wins the 
+game $G$ starting in $v$. We write $W_i^G$ in order to name the parity 
 game that the winning regions refer to, for example when it cannot uniquely be identified from the context. 
 
-Clearly, we must have
-$W_0 \cap W_1 = \emptyset$ for otherwise assume that there is a node $v$ such that both players $0$ and $1$
-have winning strategies $\sigma_0$ and $\sigma_1$ for $G$ starting in $v$. Then there is a unique play
-$\pi = v_0 v_1 \ldots$ such that $v_0 = v$ and $\pi$ conforms to both $\sigma_0$ and $\sigma_1$. It is
-obtained by simply playing the game while both players perform their choices according to their respective
-strategies. However, by definition $\pi$ is won by both players, and therefore the maximal priority occurring
+Clearly, we have $W_0 \cap W_1 = \emptyset$ for every game: no node can be won by both players because some
+play would have to conform to winning strategies of both players, its maximal priority occurring
 infinitely often would have to be both even and odd.
 
 On the other hand, it is not obvious that every node should belong to either of $W_0$ or $W_1$. However, this
@@ -101,8 +99,8 @@ Note that $W_0$ is $0$-closed and $W_1$ is $1$-closed.
 
 A set $U \subseteq V$ induces a \emph{subgame} 
 $G|_U := (U, U \cap V_0, U \cap V_1, E \cap U \times U, \Omega|_U)$ iff the underlying transition relation 
-$E \cap U \times U$ remains total i.e. for all $u \in U$ there is at least one $v \in U$ s.t.\ $uEv$. Clearly, 
-each $i$-closed set $U$ induces a subgame. We often identify a set $U \subseteq V$ that induces a subgame 
+$E \cap U \times U$ remains total i.e. for all $u \in U$ there is at least one $v \in U$ s.t.\ $uEv$.  
+Each $i$-closed set $U$ induces a subgame. We often identify a set $U \subseteq V$ that induces a subgame 
 w.r.t.\ a fixed parity game with the induced subgame itself.
 
 \subsection{Dominions}

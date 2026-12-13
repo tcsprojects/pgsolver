@@ -1,4 +1,3 @@
-open Basics;;
 open Paritygame;;
 
 
